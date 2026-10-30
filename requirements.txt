@@ -23,3 +23,9 @@ faster-whisper>=1.1.0
 # O onnxruntime ja vem pelo faster-whisper, entao isto pesa pouco.
 # As vozes (.onnx, ~63MB cada) sao baixadas a parte, para vozes/.
 piper-tts>=1.7.0
+
+# porteiro (ive/porteiro/): o classificador de intencao que le o pedido
+# ANTES do modelo de linguagem. Treina em menos de um segundo, na CPU.
+# O modelo treinado nao vai pro git — regenere com:
+#   python -m ive.porteiro.treinar
+scikit-learn>=1.5.0

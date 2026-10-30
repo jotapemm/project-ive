@@ -1,0 +1,196 @@
+texto,intencao
+toca the beach,musica
+bota um som ai,musica
+coloca uma musica do milton nascimento,musica
+quero ouvir legiao urbana,musica
+solta um rock pra mim,musica
+poe pra tocar sweater weather,musica
+toka aquela do coldplay,musica
+tocar musica,musica
+toca alguma coisa do djavan pfv,musica
+coloca clube da esquina,musica
+me ve uma musica pra trabalhar,musica
+da play em bohemian rhapsody,musica
+quero escutar tim maia,musica
+bota um lofi,musica
+toca uma do charlie brown jr,musica
+manda um samba ai,musica
+poe aquela musica q eu gosto,musica
+ive toca the beach,musica
+toca radiohead creep,musica
+coloca uma playlist animada,musica
+toca no spotify a musica evidencias,musica
+toca evidencias chitaozinho e xororo,musica
+musica pra relaxar por favor,musica
+abre o spotify e toca a musica do filme,musica
+oi,conversa
+ola ive,conversa
+bom dia,conversa
+boa tarde ive,conversa
+tudo bem?,conversa
+e ai beleza,conversa
+valeu,conversa
+obrigado,conversa
+brigadao,conversa
+vlw,conversa
+quem e voce,conversa
+o que voce faz,conversa
+vc e uma ia?,conversa
+show de bola,conversa
+blz,conversa
+kkkkk,conversa
+tchau,conversa
+ate amanha,conversa
+oi tudo certo?,conversa
+fala ive,conversa
+massa,conversa
+legal obrigado pela ajuda,conversa
+quais arquivos tem na pasta,listar_arquivos
+lista os arquivos,listar_arquivos
+me mostra os arquivos disponiveis,listar_arquivos
+tem algum pdf ai?,listar_arquivos
+quais planilhas eu tenho,listar_arquivos
+lista so os pdfs,listar_arquivos
+tem boleto na pasta?,listar_arquivos
+o que tem na pasta de dados,listar_arquivos
+quais xlsx tem,listar_arquivos
+mostra os arquivos q vc consegue ver,listar_arquivos
+tem algum arquivo de agosto?,listar_arquivos
+quantos arquivos tem ai,listar_arquivos
+lista tudo,listar_arquivos
+tem csv?,listar_arquivos
+quais documentos estao disponiveis,listar_arquivos
+procura um arquivo de nota fiscal,listar_arquivos
+nao lembro o nome do arquivo,listar_arquivos
+qual o nome da planilha de clientes,listar_arquivos
+tem alguma nota na pasta,listar_arquivos
+me fala os arquivos,listar_arquivos
+quais pdfs chegaram,listar_arquivos
+arquivos disponiveis,listar_arquivos
+ve se tem a planilha de setembro,listar_arquivos
+lista os arquivos .pdf,listar_arquivos
+o q tem salvo ai,listar_arquivos
+abre a planilha de clientes,ler_planilha
+le a planilha clientes_agosto,ler_planilha
+quais colunas tem na planilha,ler_planilha
+me mostra o comeco da planilha,ler_planilha
+quantos clientes tem na planilha,ler_planilha
+o que tem na clientes_agosto,ler_planilha
+abre o excel de agosto,ler_planilha
+quantos registros tem nesse xlsx,ler_planilha
+mostra as primeiras linhas,ler_planilha
+le o arquivo de clientes pra mim,ler_planilha
+qual o tamanho da planilha,ler_planilha
+me da um resumo da planilha,ler_planilha
+quantas linha tem,ler_planilha
+quais sao as colunas do excel,ler_planilha
+abre clientes_agosto.xlsx,ler_planilha
+da uma olhada na planilha,ler_planilha
+o q tem nessa planilha,ler_planilha
+mostra a planilha,ler_planilha
+le o csv,ler_planilha
+quantos clientes cadastrados,ler_planilha
+como ta a planilha de agosto,ler_planilha
+quero ver a planilha,ler_planilha
+abre ai a planilha pra mim,ler_planilha
+tem quantas colunas,ler_planilha
+confere os e-mails da coluna E-mail,inspecionar_coluna
+tem email faltando?,inspecionar_coluna
+tem cnpj duplicado?,inspecionar_coluna
+confere a coluna cnpj,inspecionar_coluna
+quantos valores vazios na coluna valor,inspecionar_coluna
+tem algum cliente sem email,inspecionar_coluna
+a coluna vencimento ta completa?,inspecionar_coluna
+verifica se tem cnpj repetido,inspecionar_coluna
+quantos emails unicos tem,inspecionar_coluna
+tem campo vazio no cnpj?,inspecionar_coluna
+analisa a coluna email,inspecionar_coluna
+checa os valores da coluna valor,inspecionar_coluna
+tem vencimento em branco,inspecionar_coluna
+confere se os cnpjs tao certos,inspecionar_coluna
+quantos clientes sem cnpj,inspecionar_coluna
+tem algum valor faltando,inspecionar_coluna
+a coluna cliente tem repetido?,inspecionar_coluna
+ve se tem email duplicado,inspecionar_coluna
+integridade da coluna cnpj,inspecionar_coluna
+conferir coluna e-mail,inspecionar_coluna
+quantos vazios tem,inspecionar_coluna
+quais valores tem na coluna vencimento,inspecionar_coluna
+os emails tao todos preenchidos?,inspecionar_coluna
+tem duplicata na planilha?,inspecionar_coluna
+confere a coluna de valores,inspecionar_coluna
+mostra os clientes que vencem dia 10,filtrar_planilha
+filtra os clientes com gmail,filtrar_planilha
+quais clientes tem ltda no nome,filtrar_planilha
+me mostra so os de hotmail,filtrar_planilha
+quais vencem em agosto,filtrar_planilha
+filtra pelo cliente padaria,filtrar_planilha
+procura o cliente silva na planilha,filtrar_planilha
+quais clientes tem email do outlook,filtrar_planilha
+me traz as linhas com vencimento 15/08,filtrar_planilha
+filtra os que tem valor 1500,filtrar_planilha
+acha o cliente com cnpj 12345678000190,filtrar_planilha
+quem vence amanha,filtrar_planilha
+quais clientes sao da empresa x,filtrar_planilha
+mostra so as linhas da padaria,filtrar_planilha
+busca o cliente joao,filtrar_planilha
+filtra por vencimento,filtrar_planilha
+tem algum cliente chamado maria?,filtrar_planilha
+me lista os clientes de gmail,filtrar_planilha
+procura mercado na coluna cliente,filtrar_planilha
+quais tem comercio no nome,filtrar_planilha
+filtra o cnpj 11222333000181,filtrar_planilha
+mostra os clientes q vencem semana q vem,filtrar_planilha
+busca linhas com me no nome,filtrar_planilha
+quem paga 2000,filtrar_planilha
+filtra a planilha pelos emails yahoo,filtrar_planilha
+le esse boleto pra mim,extrair_texto_pdf
+o que ta escrito no pdf,extrair_texto_pdf
+abre o pdf da nota,extrair_texto_pdf
+le o boleto de agosto,extrair_texto_pdf
+qual o valor do boleto,extrair_texto_pdf
+me fala o que diz essa guia,extrair_texto_pdf
+extrai o texto do pdf,extrair_texto_pdf
+le a nota fiscal,extrair_texto_pdf
+o que tem nesse pdf,extrair_texto_pdf
+qual o vencimento do boleto,extrair_texto_pdf
+me resume o pdf,extrair_texto_pdf
+abre o boleto e me diz o valor,extrair_texto_pdf
+le a primeira pagina do pdf,extrair_texto_pdf
+o que diz a guia do das,extrair_texto_pdf
+transcreve o pdf,extrair_texto_pdf
+qual a linha digitavel do boleto,extrair_texto_pdf
+ve o conteudo do pdf,extrair_texto_pdf
+le o documento,extrair_texto_pdf
+me mostra o texto da nota,extrair_texto_pdf
+o boleto ta pago?,extrair_texto_pdf
+o q fala nesse boleto,extrair_texto_pdf
+le pra mim o arquivo pdf,extrair_texto_pdf
+qual o nome do pagador no boleto,extrair_texto_pdf
+quanto custa essa nota,extrair_texto_pdf
+abre a guia e le,extrair_texto_pdf
+qual o cnpj desse boleto,extrair_cnpj_do_pdf
+pega o cnpj do pdf,extrair_cnpj_do_pdf
+tem cnpj nesse pdf?,extrair_cnpj_do_pdf
+extrai o cnpj da nota,extrair_cnpj_do_pdf
+de quem e esse boleto? pelo cnpj,extrair_cnpj_do_pdf
+acha o cnpj no pdf,extrair_cnpj_do_pdf
+qual cnpj aparece na guia,extrair_cnpj_do_pdf
+me da o cnpj do boleto de agosto,extrair_cnpj_do_pdf
+procura cnpj no documento,extrair_cnpj_do_pdf
+esse pdf tem cnpj?,extrair_cnpj_do_pdf
+quero o cnpj da nota fiscal,extrair_cnpj_do_pdf
+cnpj do boleto,extrair_cnpj_do_pdf
+pega os cnpjs desse arquivo,extrair_cnpj_do_pdf
+qual empresa emitiu esse boleto,extrair_cnpj_do_pdf
+identifica o cnpj,extrair_cnpj_do_pdf
+tira o cnpj do pdf pra mim,extrair_cnpj_do_pdf
+quais cnpjs tem no pdf,extrair_cnpj_do_pdf
+cnpj da guia,extrair_cnpj_do_pdf
+de qual cliente e esse boleto,extrair_cnpj_do_pdf
+casa esse boleto com o cliente certo,extrair_cnpj_do_pdf
+o cnpj do pdf bate com a planilha?,extrair_cnpj_do_pdf
+ve o cnpj,extrair_cnpj_do_pdf
+encontra o cnpj na nota,extrair_cnpj_do_pdf
+lista os cnpj do pdf,extrair_cnpj_do_pdf
+qual o cnpj do emissor,extrair_cnpj_do_pdf

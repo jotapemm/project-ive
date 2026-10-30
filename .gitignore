@@ -30,3 +30,8 @@ ui/.vite/
 # Audio de teste de voz: gerado a rodo ao comparar timbres, 300 KB cada.
 # Nao e fonte, e prova de escuta — nasce e morre na maquina de quem ouviu.
 *.wav
+
+# Porteiro treinado: derivado de ive/porteiro/exemplos.csv, entao quem
+# clona regenera com `python -m ive.porteiro.treinar`. E e pickle por
+# baixo — carregar EXECUTA codigo. Modelo que veio de fora nao se carrega.
+ive/porteiro/modelo.joblib
