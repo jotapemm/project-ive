@@ -145,3 +145,183 @@ def test_saude_lista_as_vozes_baixadas(cliente):
     corpo = cliente.get("/saude").json()
     assert isinstance(corpo["fala_vozes"], list)
     assert corpo["fala_padrao"]
+
+
+# --- sessão ------------------------------------------------------------
+# A IVE de vários turnos, por HTTP. O motor é o MotorRoteiro do conftest:
+# nada de API. O que se prova é a costura — códigos, SSE, reconexão.
+
+import json  # noqa: E402
+import time  # noqa: E402
+
+from conftest import chamadas, texto  # noqa: E402
+
+from ive import sessao  # noqa: E402
+
+ESCRITA_F2 = ("_teste_rascunho", {"caminho": "clientes_agosto.xlsx", "enderecos": ["F2"]})
+
+
+def _eventos(cliente, sid, desde=0, cabecalhos=None) -> list[dict]:
+    """Lê o SSE até o servidor fechar. Cada item: {"id": n, "data": {...}}."""
+    url = f"/sessoes/{sid}/eventos?desde={desde}"
+    with cliente.stream("GET", url, headers=cabecalhos or {}) as r:
+        assert r.status_code == 200
+        assert r.headers["content-type"].startswith("text/event-stream")
+        assert r.headers["cache-control"] == "no-store"
+        eventos, atual = [], {}
+        for linha in r.iter_lines():
+            if linha.startswith("id: "):
+                atual["id"] = int(linha[4:])
+            elif linha.startswith("data: "):
+                atual["data"] = json.loads(linha[6:])
+            elif linha == "" and atual:
+                eventos.append(atual)
+                atual = {}
+        return eventos
+
+
+def _esperar_pergunta(sid, prazo=5.0) -> dict:
+    s, n, fim = sessao.obter(sid), 0, time.monotonic() + prazo
+    while time.monotonic() < fim:
+        novos, _ = s.eventos_desde(n, espera=0.5)
+        for e in novos:
+            if e["tipo"] == "pergunta":
+                return e["pergunta"]
+        n += len(novos)
+    raise AssertionError("nenhuma pergunta no prazo")
+
+
+def test_sessao_ponta_a_ponta(cliente, roteiro):
+    roteiro(texto("olá"))
+    r = cliente.post("/sessoes", json={})
+    assert r.status_code == 201
+    sid = r.json()["id"]
+    assert cliente.post(f"/sessoes/{sid}/mensagens", json={"texto": "oi"}).status_code == 202
+    ev = _eventos(cliente, sid)
+    assert [e["id"] for e in ev] == list(range(len(ev)))
+    assert ev[-1]["data"]["estado"] == "pronta"
+    assert any(e["data"]["tipo"] == "resposta" for e in ev)
+    assert cliente.delete(f"/sessoes/{sid}").status_code == 204
+
+
+def test_reconexao_continua_de_onde_parou(cliente, roteiro):  # Review Focus 3
+    roteiro(texto("olá"))
+    sid = cliente.post("/sessoes", json={}).json()["id"]
+    cliente.post(f"/sessoes/{sid}/mensagens", json={"texto": "oi"})
+    todos = _eventos(cliente, sid)  # rodando, resposta, pronta: ids 0, 1, 2
+    # Last-Event-ID ganha do ?desde: o navegador manda o último que viu
+    ev = _eventos(cliente, sid, desde=0, cabecalhos={"Last-Event-ID": "0"})
+    assert [e["id"] for e in ev] == [e["id"] for e in todos[1:]]
+    assert ev[0]["id"] == 1
+    cliente.delete(f"/sessoes/{sid}")
+
+
+def test_last_event_id_invalido_da_400(cliente, roteiro):
+    roteiro()
+    sid = cliente.post("/sessoes", json={}).json()["id"]
+    r = cliente.get(f"/sessoes/{sid}/eventos", headers={"Last-Event-ID": "abc"})
+    assert r.status_code == 400
+    cliente.delete(f"/sessoes/{sid}")
+
+
+def test_motor_invalido_da_503(cliente):
+    assert cliente.post("/sessoes", json={"motor": "gpt"}).status_code == 503
+
+
+@pytest.mark.parametrize("metodo,rota", [
+    ("post", "/sessoes/naoexiste/mensagens"),
+    ("get", "/sessoes/naoexiste/eventos"),
+    ("post", "/sessoes/naoexiste/respostas"),
+    ("post", "/sessoes/naoexiste/parar"),
+    ("delete", "/sessoes/naoexiste"),
+])
+def test_sessao_inexistente_da_404(cliente, metodo, rota):
+    corpo = {"texto": "oi", "pergunta": 1, "aprovado": True}
+    kwargs = {"json": corpo} if metodo == "post" else {}
+    assert getattr(cliente, metodo)(rota, **kwargs).status_code == 404
+
+
+def test_anexo_em_sessao_inexistente_da_404(cliente):
+    r = cliente.post("/sessoes/naoexiste/anexos",
+                     files={"arquivo": ("nota.pdf", b"x", "application/pdf")})
+    assert r.status_code == 404
+
+
+def test_mensagem_vazia_da_400(cliente, roteiro):
+    roteiro()
+    sid = cliente.post("/sessoes", json={}).json()["id"]
+    assert cliente.post(f"/sessoes/{sid}/mensagens", json={"texto": "  "}).status_code == 400
+    cliente.delete(f"/sessoes/{sid}")
+
+
+def test_responder_pergunta_que_nao_existe_da_409(cliente, roteiro):
+    roteiro()
+    sid = cliente.post("/sessoes", json={}).json()["id"]
+    r = cliente.post(f"/sessoes/{sid}/respostas", json={"pergunta": 7, "aprovado": True})
+    assert r.status_code == 409
+    cliente.delete(f"/sessoes/{sid}")
+
+
+def test_pergunta_respondida_por_http(cliente, roteiro, rascunho_falso):
+    plano_f = {"entendimento": "marcar", "tamanho": "1", "limites": [],
+               "precisa_do_usuario": [],
+               "passos": [{"descricao": "marcar", "ferramenta": "_teste_rascunho",
+                           "alvo": "clientes_agosto.xlsx", "faixa": "F2",
+                           "reversivel": True}]}
+    roteiro(chamadas(("propor_plano", plano_f)), chamadas(ESCRITA_F2), texto("feito"))
+    sid = cliente.post("/sessoes", json={}).json()["id"]
+    cliente.post(f"/sessoes/{sid}/mensagens", json={"texto": "marca"})
+    p = _esperar_pergunta(sid)
+
+    # ocupada enquanto espera a pessoa
+    assert cliente.post(f"/sessoes/{sid}/mensagens", json={"texto": "e aí?"}).status_code == 409
+    # aprovar plano sem modo é pedido malformado
+    sem_modo = {"pergunta": p["id"], "aprovado": True}
+    assert cliente.post(f"/sessoes/{sid}/respostas", json=sem_modo).status_code == 400
+    com_modo = {**sem_modo, "modo": "automatico"}
+    assert cliente.post(f"/sessoes/{sid}/respostas", json=com_modo).status_code == 204
+
+    ev = _eventos(cliente, sid)
+    assert ev[-1]["data"]["estado"] == "pronta"
+    assert len(rascunho_falso.chamadas) == 1
+    cliente.delete(f"/sessoes/{sid}")
+
+
+def test_parar_por_http(cliente, roteiro, rascunho_falso):
+    roteiro(chamadas(ESCRITA_F2), texto("nunca"))
+    sid = cliente.post("/sessoes", json={}).json()["id"]
+    cliente.post(f"/sessoes/{sid}/mensagens", json={"texto": "marca"})
+    _esperar_pergunta(sid)
+    assert cliente.post(f"/sessoes/{sid}/parar").status_code == 204
+    ev = _eventos(cliente, sid)
+    assert ev[-1]["data"]["estado"] == "pronta" and rascunho_falso.chamadas == []
+    cliente.delete(f"/sessoes/{sid}")
+
+
+def test_anexo_por_http(cliente, roteiro, dados_tmp):
+    roteiro()
+    sid = cliente.post("/sessoes", json={}).json()["id"]
+    r = cliente.post(f"/sessoes/{sid}/anexos",
+                     files={"arquivo": ("nota.pdf", b"%PDF-1.4", "application/pdf")})
+    assert r.status_code == 201 and r.json()["caminho"] == f"anexos/{sid}/nota.pdf"
+    r = cliente.post(f"/sessoes/{sid}/anexos",
+                     files={"arquivo": ("virus.exe", b"MZ", "application/octet-stream")})
+    assert r.status_code == 415
+    cliente.delete(f"/sessoes/{sid}")
+
+
+def test_anexo_grande_da_413_sem_ler_tudo(cliente, roteiro, dados_tmp, monkeypatch):
+    roteiro()
+    monkeypatch.setattr("ive.config.MAX_ANEXO_MB", 1)
+    sid = cliente.post("/sessoes", json={}).json()["id"]
+    r = cliente.post(f"/sessoes/{sid}/anexos",
+                     files={"arquivo": ("nota.pdf", b"x" * (2 * 1024 * 1024), "application/pdf")})
+    assert r.status_code == 413
+    cliente.delete(f"/sessoes/{sid}")
+
+
+def test_delete_encerra_e_some(cliente, roteiro):
+    roteiro()
+    sid = cliente.post("/sessoes", json={}).json()["id"]
+    assert cliente.delete(f"/sessoes/{sid}").status_code == 204
+    assert cliente.post(f"/sessoes/{sid}/parar").status_code == 404

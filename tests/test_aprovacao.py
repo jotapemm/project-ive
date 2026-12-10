@@ -9,9 +9,12 @@ vira permissão.
     python -m pytest -q
 """
 
+import io
+
 import pytest
 
-from ive import aprovacao, registry
+from ive import aprovacao, plano, registry
+from ive import tools  # noqa: F401  (registra o cardápio: o teste roda sozinho também)
 
 
 # --- as políticas prontas ----------------------------------------------
@@ -36,6 +39,40 @@ def test_permitir_apenas_libera_so_o_que_esta_na_lista():
 def test_permitir_apenas_vazio_e_somente_leitura():
     portao = aprovacao.permitir_apenas([])
     assert not portao(PEDIDO).aprovado
+
+
+def test_permitir_apenas_nao_libera_o_que_o_plano_julga():
+    """
+    A lista prévia vale só para ação de mundo. Passo de plano e escrita
+    fora do plano são decisões de um humano olhando o plano — nenhuma
+    lista feita antes pode responder por ele.
+    """
+    portao = aprovacao.permitir_apenas(["escrever_celulas"])
+    for tipo in ("passo", "fora_do_plano"):
+        assert not portao(aprovacao.Pedido("escrever_celulas", {}, tipo=tipo)).aprovado
+
+
+def test_resumo_diz_o_tipo():
+    assert "fora do plano" in aprovacao.Pedido("x", {}, tipo="fora_do_plano").resumo()
+    passo = plano.Passo(2, "marcar conferido", "x", "a.xlsx", "F2:F9", True)
+    resumo = aprovacao.Pedido("x", {}, tipo="passo", passo=passo).resumo()
+    assert "passo 2" in resumo and "marcar conferido" in resumo
+
+
+# --- decisão de plano ----------------------------------------------------
+
+PLANO_QUALQUER = plano.Plano("ler e marcar", (), "pequeno", (), ())
+
+
+def test_plano_padrao_e_recusado():
+    """Esquecer o decisor de plano nunca vira aprovação."""
+    d = aprovacao.recusar_plano(PLANO_QUALQUER)
+    assert not d.aprovado and d.motivo
+
+
+def test_plano_sem_terminal_e_recusado(monkeypatch):
+    monkeypatch.setattr("sys.stdin", io.StringIO("a\n"))  # não é um terminal
+    assert not aprovacao.plano_no_terminal(PLANO_QUALQUER).aprovado
 
 
 def test_resumo_e_legivel():
@@ -63,7 +100,7 @@ def ferramenta_de_escrita():
         nome=nome,
         descricao="Ferramenta de teste que causa efeito no mundo.",
         schema={"type": "object", "properties": {}, "required": []},
-        escrita=True,
+        efeito="mundo",
     )
     def _efeito() -> dict:
         marca["rodou"] += 1

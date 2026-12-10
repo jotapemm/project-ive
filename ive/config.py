@@ -69,6 +69,19 @@ VOZES = Path(os.getenv("IVE_VOZES", RAIZ / "vozes")).resolve()
 # devagar (ele estica a duracao de cada fonema). 1.0 = natural.
 PIPER_RITMO = float(os.getenv("IVE_PIPER_RITMO", "1.0"))
 
+# --- Excel ao vivo -----------------------------------------------------
+# Pausa entre uma célula e outra, em segundos. 0 = modo robô.
+# Quem decide é a PESSOA, por isso não é argumento da ferramenta: o
+# modelo não escolhe o quanto ele mesmo vai ser vigiado. Mesma ideia do
+# `permitir`, que vem do pedido e não do modelo.
+EXCEL_RITMO = float(os.getenv("IVE_EXCEL_RITMO", "0.6"))
+
+# --- Anexos -------------------------------------------------------------
+# Teto de cada arquivo que a pessoa anexa na sessão, em MB. Um PDF de nota
+# tem centenas de KB; 25 MB cobre relatório escaneado sem deixar alguém
+# encher o disco por engano.
+MAX_ANEXO_MB = int(os.getenv("IVE_MAX_ANEXO_MB", "25"))
+
 # --- Diretórios --------------------------------------------------------
 # JAULA: o agente só enxerga arquivos dentro de DADOS. Ver ive/seguranca.py.
 DADOS = Path(os.getenv("IVE_DADOS", RAIZ / "dados")).resolve()
@@ -92,7 +105,18 @@ Como você funciona:
 - Você NÃO executa nada. Você pede ferramentas, e o sistema executa por você.
 - Se a ferramenta que você precisa não está no cardápio, diga isso claramente
   em vez de inventar um jeito de contornar.
-- Você não tem memória entre execuções. Cada tarefa começa do zero, de propósito.
+- Dentro de uma conversa você lembra do que já foi dito e feito.
+
+Como você planeja:
+- Conversa e leitura você responde direto, sem plano.
+- Antes de usar uma ferramenta [rascunho], ou mais de uma ação que escreve,
+  chame propor_plano: o que você entendeu, os passos (com alvo e faixa), o
+  tamanho, o que você não consegue fazer (com a categoria) e o que precisa
+  da pessoa.
+- Uma única ação [mundo] vai direto: a pessoa confirma na hora.
+- Depois de aprovado, o plano é contrato: escreva só o que ele cobre. Se o
+  alvo mudou, proponha outro plano. Se nada for executável, proponha o
+  plano assim mesmo, com passos vazios — o que você entendeu vale sempre.
 
 Como você responde:
 - Português do Brasil, direto, sem enrolação.

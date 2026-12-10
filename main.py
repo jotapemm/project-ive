@@ -24,7 +24,7 @@ BANNER = r"""
 def mostrar_ferramentas() -> None:
     print("\nCardápio de ferramentas:\n")
     for spec in registry.especificacao_para_api():
-        marca = "ESCRITA" if registry.eh_escrita(spec["name"]) else "leitura"
+        marca = registry.efeito(spec["name"]).upper()
         print(f"  [{marca}] {spec['name']}")
         print(f"      {spec['description'].splitlines()[0]}\n")
     print("Se não está nesta lista, o agente não consegue fazer. Por construção.\n")
@@ -49,7 +49,8 @@ def executar(pedido: str) -> None:
         # Aqui existe um humano no stdin, então o portão pergunta e espera.
         # É o único chamador do projeto que pode fazer isso.
         r = rodar(pedido, ao_vivo=print,
-                  portao=aprovacao.perguntar_no_terminal)
+                  portao=aprovacao.perguntar_no_terminal,
+                  decidir_plano=aprovacao.plano_no_terminal)
     except ErroDeConfiguracao as e:
         print(f"\n[config] {e}\n")
         sys.exit(1)

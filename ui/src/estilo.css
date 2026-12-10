@@ -856,6 +856,199 @@ button:disabled {
   font-size: 12.5px;
 }
 
+.balao.aviso {
+  color: var(--apagado);
+  font-size: 12.5px;
+  text-align: center;
+}
+
+/* --- o balão em andamento: a trilha ao vivo -------------------------- */
+
+.andamento .trilha {
+  list-style: none;
+  margin: 0 0 6px;
+  padding: 0;
+  font-family: ui-monospace, monospace;
+  font-size: 11.5px;
+  color: var(--fraco);
+}
+
+.andamento .trilha li {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding: 1px 0;
+}
+
+/* --- cartões: plano e perguntas -------------------------------------- */
+/* O cartão é um painel, não um balão de fala: é algo a LER e decidir.
+   A cor da borda e o tom do fundo dizem que tipo de decisão é — acento
+   para plano e passo, alerta para o que saiu do plano ou mexe no mundo. */
+
+.cartao {
+  background: color-mix(in srgb, var(--acento) 6%, var(--painel));
+  border: 1px solid color-mix(in srgb, var(--acento) 35%, var(--borda));
+  border-radius: 12px;
+  padding: 12px 14px;
+}
+
+.cartao.pergunta-fora_do_plano,
+.cartao.pergunta-mundo {
+  background: color-mix(in srgb, var(--alerta) 6%, var(--painel));
+  border-color: color-mix(in srgb, var(--alerta) 40%, var(--borda));
+}
+
+.cartao .etiqueta.topo {
+  margin: 0 0 4px;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+}
+
+.cartao .entendimento {
+  margin: 0 0 8px;
+  white-space: pre-wrap;
+}
+
+.cartao .passos {
+  margin: 0 0 8px;
+  padding-left: 20px;
+  font-size: 13px;
+}
+
+.cartao .passos li {
+  margin-bottom: 4px;
+}
+
+.cartao .passos code,
+.cartao .resumo {
+  display: block;
+  font-size: 11px;
+  color: var(--apagado);
+  overflow-wrap: anywhere;
+}
+
+.cartao .resumo {
+  margin: 4px 0 0;
+}
+
+.cartao .irreversivel {
+  font-size: 11px;
+  color: var(--alerta);
+  font-style: normal;
+}
+
+.cartao .tamanho {
+  margin: 0 0 8px;
+  font-size: 12px;
+  color: var(--fraco);
+}
+
+.cartao .limites {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+  font-size: 12.5px;
+}
+
+.cartao .categoria {
+  display: inline-block;
+  font-size: 10.5px;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--alerta) 18%, transparent);
+  color: var(--alerta);
+  margin-right: 4px;
+}
+
+.cartao .precisa h4 {
+  margin: 0 0 4px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.cartao .precisa ul {
+  margin: 0 0 8px;
+  padding-left: 18px;
+  font-size: 12.5px;
+}
+
+.cartao .acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.cartao .acoes button {
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--borda);
+  background: var(--item);
+  color: var(--texto);
+  font-size: 12.5px;
+}
+
+.cartao .acoes button:hover {
+  background: var(--item-quente);
+}
+
+.cartao .acoes button.sim {
+  background: var(--acento);
+  border-color: transparent;
+  color: #14121f;
+}
+
+.cartao .acoes button.nao {
+  color: var(--erro);
+}
+
+.cartao .motivo textarea {
+  width: 100%;
+  margin-top: 10px;
+  background: var(--item);
+  border: 1px solid var(--borda);
+  border-radius: 8px;
+  color: var(--texto);
+  font-size: 12.5px;
+  padding: 8px 10px;
+  resize: vertical;
+  outline: none;
+}
+
+.cartao .decisao {
+  margin: 10px 0 0;
+  font-size: 12px;
+  color: var(--fraco);
+}
+
+/* Arquivos anexados que vão junto da próxima mensagem. */
+.anexos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.anexo {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11.5px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--borda);
+  background: var(--painel);
+  color: var(--fraco);
+}
+
+/* O enviar que virou freio. */
+.enviar.parar {
+  background: var(--erro);
+  color: #fff;
+  border-color: transparent;
+  font-size: 10px;
+}
+
 /* --- caixa de entrada ------------------------------------------------ */
 
 .caixa {

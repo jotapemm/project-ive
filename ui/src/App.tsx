@@ -22,6 +22,7 @@ import * as tema from "./tema";
 import * as voz from "./voz";
 import { amostra } from "./frases";
 import { ModoVoz } from "./ModoVoz";
+import { CartaoPergunta, CartaoPlano } from "./Plano";
 
 const JA_ABRIU = "ive-abriu";
 
@@ -52,9 +53,35 @@ function lerPergunta(): string {
 
 type Mensagem =
   | { tipo: "voce"; texto: string }
-  | { tipo: "ive"; texto: string; meta: api.Resultado }
+  | { tipo: "ive"; texto: string; meta: api.ResultadoTurno }
   | { tipo: "direto"; ferramenta: string; dados: unknown }
-  | { tipo: "erro"; texto: string };
+  | { tipo: "erro"; texto: string }
+  | { tipo: "aviso"; texto: string }
+  // O plano ganha `pergunta` quando espera aprovação, e `decisao` depois.
+  | { tipo: "plano"; plano: api.Plano; pergunta?: api.Pergunta; decisao?: string }
+  | { tipo: "pergunta"; pergunta: api.Pergunta; decisao?: string };
+
+const SESSAO_PERDIDA =
+  "A IVE reiniciou e esqueceu a conversa anterior (e os anexos dela). Sigo numa conversa nova.";
+
+/** O texto que fica no cartão depois de respondido. */
+function textoDaDecisao(aprovado: boolean, modo?: api.Modo, motivo?: string): string {
+  if (!aprovado) return motivo ? `Recusado: ${motivo}` : "Recusado.";
+  if (modo === "automatico") return "Aprovado — a IVE segue sozinha e para se sair do plano.";
+  if (modo === "passo_a_passo") return "Aprovado passo a passo — cada passo pede um sim.";
+  return "Aprovado.";
+}
+
+/** Põe a decisão no cartão que guarda a pergunta `id`. */
+function decidir(lista: Mensagem[], id: number, decisao: string, sobrescrever: boolean) {
+  return lista.map((m) =>
+    (m.tipo === "plano" || m.tipo === "pergunta") &&
+    m.pergunta?.id === id &&
+    (sobrescrever || !m.decisao)
+      ? { ...m, decisao }
+      : m,
+  );
+}
 
 export default function App() {
   const [saude, setSaude] = useState<api.Saude | null>(null);
@@ -62,8 +89,23 @@ export default function App() {
   const [mensagens, setMensagens] = useState<Mensagem[]>([]);
   const [rodando, setRodando] = useState(false);
   const [motor, setMotor] = useState<string>("");
+  // O que a IVE está fazendo agora: aparece dentro do balão em andamento.
+  const [trilha, setTrilha] = useState<string[]>([]);
+  // Nomes dos arquivos anexados que ainda vão junto da próxima mensagem.
+  const [anexos, setAnexos] = useState<string[]>([]);
+
+  /*
+   * A sessão em refs, e não em state: nada na tela depende do id, e os
+   * eventos chegam por um callback que precisa ler o valor ATUAL — um
+   * state lido ali dentro seria o valor de quando o callback nasceu.
+   */
+  const sessao = useRef<string | null>(null);
+  const proximo = useRef(0); // o próximo número de evento que falta ver
+  const fecharFluxo = useRef<(() => void) | null>(null);
 
   const [vozPref, setVozPref] = useState(voz.carregar);
+  const vozAtual = useRef(vozPref);
+  vozAtual.current = vozPref;
   const [modoVoz, setModoVoz] = useState(false);
 
   // Uma vez só, no primeiro render — a função já limpa a URL ao ler.
@@ -99,18 +141,206 @@ export default function App() {
       .catch((e) => setErroInicial(e.message));
   }, []);
 
+  const adicionar = (m: Mensagem) => setMensagens((lista) => [...lista, m]);
+
+  /* --- sessão ------------------------------------------------------- */
+
+  /** A sessão nasce no primeiro envio, com o motor escolhido na hora. */
+  async function garantirSessao(): Promise<string> {
+    if (sessao.current) return sessao.current;
+    const { id } = await api.criarSessao(motor || undefined);
+    sessao.current = id;
+    proximo.current = 0;
+    return id;
+  }
+
+  /** Esquece a sessão só aqui na tela, sem falar com o servidor. */
+  function esquecerSessao() {
+    fecharFluxo.current?.();
+    fecharFluxo.current = null;
+    sessao.current = null;
+    proximo.current = 0;
+    setAnexos([]); // os arquivos ficaram na sessão que se foi
+  }
+
+  /** Fecha a conversa no servidor. A próxima mensagem abre outra. */
+  function encerrarSessao() {
+    if (sessao.current) api.encerrarSessao(sessao.current).catch(() => {});
+    esquecerSessao();
+    setRodando(false);
+    setTrilha([]);
+  }
+
+  // Saiu da tela: não deixa sessão aberta à toa no servidor.
+  useEffect(() => () => encerrarSessao(), []);
+
+  // Fechou a aba ou recarregou: nessa hora o React não desmonta nada, e
+  // a sessão ficaria viva no servidor — num turno automático, escrevendo
+  // no rascunho sem ninguém para apertar PARAR.
+  useEffect(() => {
+    const sair = () => {
+      if (sessao.current) api.encerrarSessao(sessao.current).catch(() => {});
+    };
+    window.addEventListener("pagehide", sair);
+    return () => window.removeEventListener("pagehide", sair);
+  }, []);
+
+  /**
+   * Faz algo na sessão. Se o servidor a esqueceu — ele reiniciou, e o
+   * --reload faz isso a cada arquivo salvo —, avisa e tenta UMA vez numa
+   * conversa nova, em vez de travar em "sessão não existe" até o Limpar.
+   */
+  async function naSessao<T>(fazer: (id: string) => Promise<T>): Promise<[string, T]> {
+    const id = await garantirSessao();
+    try {
+      return [id, await fazer(id)];
+    } catch (e) {
+      if (!(e instanceof api.ErroDoServidor && e.status === 404)) throw e;
+      esquecerSessao();
+      adicionar({ tipo: "aviso", texto: SESSAO_PERDIDA });
+      const nova = await garantirSessao();
+      return [nova, await fazer(nova)];
+    }
+  }
+
+  function aoEvento(e: api.Evento) {
+    proximo.current = e.n + 1;
+    switch (e.tipo) {
+      case "estado":
+        if (e.estado === "pronta" || e.estado === "encerrada") {
+          setRodando(false);
+          setTrilha([]);
+        }
+        break;
+      case "trilha":
+        setTrilha((t) => [...t, e.texto]);
+        break;
+      case "plano":
+        adicionar({ tipo: "plano", plano: e.plano });
+        break;
+      case "pergunta": {
+        const p = e.pergunta;
+        if (p.categoria === "plano") {
+          // A pergunta do plano vira os botões do cartão que já chegou.
+          setMensagens((lista) => {
+            // o último cartão de plano que ainda não tem pergunta
+            const i = lista
+              .map((m) => m.tipo === "plano" && !m.pergunta)
+              .lastIndexOf(true);
+            if (i < 0) return [...lista, { tipo: "plano", plano: p.plano!, pergunta: p }];
+            return lista.map((m, j) => (j === i ? { ...m, pergunta: p } as Mensagem : m));
+          });
+        } else {
+          adicionar({ tipo: "pergunta", pergunta: p });
+        }
+        break;
+      }
+      case "pergunta_respondida":
+        // Quem respondeu pode ter sido o PARAR, e não um clique: o cartão
+        // precisa sair do "esperando" do mesmo jeito.
+        setMensagens((lista) =>
+          decidir(lista, e.id, e.aprovado ? "Aprovado." : "Recusado.", false),
+        );
+        break;
+      case "resposta":
+        adicionar({ tipo: "ive", texto: e.resultado.resposta, meta: e.resultado });
+        if (vozAtual.current.auto) voz.falar(e.resultado.resposta, vozAtual.current);
+        break;
+      case "erro":
+        adicionar({ tipo: "erro", texto: e.texto });
+        break;
+    }
+  }
+
+  function ouvir(id: string) {
+    fecharFluxo.current?.();
+    fecharFluxo.current = api.ouvirSessao(id, proximo.current, aoEvento, () => {
+      adicionar({ tipo: "erro", texto: "Perdi a conexão com a IVE. Comece uma conversa nova." });
+      sessao.current = null;
+      setRodando(false);
+      setTrilha([]);
+    });
+  }
+
   async function enviar(texto: string) {
     if (!texto.trim() || rodando) return;
-    setMensagens((m) => [...m, { tipo: "voce", texto }]);
+    adicionar({ tipo: "voce", texto });
     setRodando(true);
+    setTrilha([]);
     try {
-      const r = await api.executar(texto, motor || undefined);
-      setMensagens((m) => [...m, { tipo: "ive", texto: r.resposta, meta: r }]);
-      if (vozPref.auto) falar(r.resposta);
+      const [id] = await naSessao((id) => api.mandarMensagem(id, texto));
+      setAnexos([]); // foram junto com esta mensagem
+      ouvir(id);
     } catch (e) {
-      setMensagens((m) => [...m, { tipo: "erro", texto: (e as Error).message }]);
-    } finally {
+      adicionar({ tipo: "erro", texto: (e as Error).message });
       setRodando(false);
+    }
+  }
+
+  /** Escolher arquivo já abre a sessão, se ainda não houver uma. */
+  async function anexarArquivos(arquivos: File[]) {
+    for (const arquivo of arquivos) {
+      try {
+        const [, { caminho }] = await naSessao((id) => api.anexar(id, arquivo));
+        // O servidor limpa o nome; a etiqueta mostra o que ficou de fato.
+        const nome = caminho.split("/").pop() ?? arquivo.name;
+        setAnexos((l) => (l.includes(nome) ? l : [...l, nome]));
+      } catch (e) {
+        // 415 (tipo) e 413 (tamanho) caem aqui, com a explicação do servidor.
+        adicionar({ tipo: "erro", texto: `${arquivo.name}: ${(e as Error).message}` });
+      }
+    }
+  }
+
+  /** Devolve se a resposta chegou: se não chegou, o cartão mostra os botões de novo. */
+  async function responder(
+    perguntaId: number,
+    aprovado: boolean,
+    modo?: api.Modo,
+    motivo?: string,
+  ): Promise<boolean> {
+    const semEfeito = () =>
+      setMensagens((lista) =>
+        decidir(lista, perguntaId, "Sem efeito: esta conversa já não existe no servidor.", true),
+      );
+    if (!sessao.current) {
+      semEfeito();
+      return true;
+    }
+    try {
+      await api.responder(sessao.current, perguntaId, aprovado, modo, motivo);
+      setMensagens((lista) =>
+        decidir(lista, perguntaId, textoDaDecisao(aprovado, modo, motivo), true),
+      );
+      return true;
+    } catch (e) {
+      if (e instanceof api.ErroDoServidor && e.status === 404) {
+        // O servidor reiniciou: a pergunta morreu junto. Botão de novo não adianta.
+        esquecerSessao();
+        setRodando(false);
+        setTrilha([]);
+        semEfeito();
+        adicionar({ tipo: "aviso", texto: SESSAO_PERDIDA });
+        return true;
+      }
+      adicionar({ tipo: "erro", texto: (e as Error).message });
+      return false;
+    }
+  }
+
+  function parar() {
+    if (!sessao.current) return;
+    api.pararSessao(sessao.current).catch((e) =>
+      adicionar({ tipo: "erro", texto: (e as Error).message }),
+    );
+  }
+
+  function trocarMotor(m: string) {
+    setMotor(m);
+    // A memória da conversa mora na sessão, e a sessão tem um motor só.
+    if (sessao.current) {
+      encerrarSessao();
+      adicionar({ tipo: "aviso", texto: "Cérebro trocado: a próxima mensagem começa uma conversa nova." });
     }
   }
 
@@ -138,6 +368,7 @@ export default function App() {
             saude={saude}
             aoLimpar={() => {
               voz.calar();
+              encerrarSessao();
               setMensagens([]);
             }}
             vozPref={vozPref}
@@ -147,9 +378,14 @@ export default function App() {
             saude={saude}
             mensagens={mensagens}
             rodando={rodando}
+            trilha={trilha}
+            anexos={anexos}
             motor={motor}
-            aoTrocarMotor={setMotor}
+            aoTrocarMotor={trocarMotor}
             aoEnviar={enviar}
+            aoAnexar={anexarArquivos}
+            aoParar={parar}
+            aoResponder={responder}
             aoFalar={falar}
             aoEntrarNaVoz={() => setModoVoz(true)}
             daLanding={daLanding}
@@ -484,13 +720,25 @@ function Personalizar({
 
 /* --- área principal -------------------------------------------------- */
 
+type AoResponder = (
+  perguntaId: number,
+  aprovado: boolean,
+  modo?: api.Modo,
+  motivo?: string,
+) => Promise<boolean>;
+
 function Principal({
   saude,
   mensagens,
   rodando,
+  trilha,
+  anexos,
   motor,
   aoTrocarMotor,
   aoEnviar,
+  aoAnexar,
+  aoParar,
+  aoResponder,
   aoFalar,
   aoEntrarNaVoz,
   daLanding,
@@ -498,9 +746,14 @@ function Principal({
   saude: api.Saude | null;
   mensagens: Mensagem[];
   rodando: boolean;
+  trilha: string[];
+  anexos: string[];
   motor: string;
   aoTrocarMotor: (m: string) => void;
   aoEnviar: (t: string) => void;
+  aoAnexar: (arquivos: File[]) => void;
+  aoParar: () => void;
+  aoResponder: AoResponder;
   aoFalar: (t: string) => void;
   aoEntrarNaVoz: () => void;
   daLanding: string;
@@ -510,15 +763,18 @@ function Principal({
 
   useEffect(() => {
     fim.current?.scrollIntoView({ behavior: "smooth" });
-  }, [mensagens.length, rodando]);
+  }, [mensagens.length, rodando, trilha.length]);
 
   const caixa = (
     <Caixa
       saude={saude}
       motor={motor}
       rodando={rodando}
+      anexos={anexos}
       aoTrocarMotor={aoTrocarMotor}
       aoEnviar={aoEnviar}
+      aoAnexar={aoAnexar}
+      aoParar={aoParar}
       aoEntrarNaVoz={aoEntrarNaVoz}
       inicial={daLanding}
     />
@@ -535,9 +791,22 @@ function Principal({
         <>
           <div className="conversa">
             {mensagens.map((m, i) => (
-              <Balao key={i} m={m} aoFalar={aoFalar} />
+              <Balao key={i} m={m} aoFalar={aoFalar} aoResponder={aoResponder} />
             ))}
-            {rodando && <div className="pensando">pensando…</div>}
+            {rodando && (
+              // O balão em andamento: a trilha ao vivo do que a IVE está
+              // fazendo, linha por linha, até a resposta chegar.
+              <div className="balao ive andamento">
+                {trilha.length > 0 && (
+                  <ul className="trilha">
+                    {trilha.map((linha, i) => (
+                      <li key={i}>{linha.trim()}</li>
+                    ))}
+                  </ul>
+                )}
+                <div className="pensando">pensando…</div>
+              </div>
+            )}
             <div ref={fim} />
           </div>
           <div className="ancora">{caixa}</div>
@@ -547,12 +816,46 @@ function Principal({
   );
 }
 
-function Balao({ m, aoFalar }: { m: Mensagem; aoFalar: (t: string) => void }) {
+function Balao({
+  m,
+  aoFalar,
+  aoResponder,
+}: {
+  m: Mensagem;
+  aoFalar: (t: string) => void;
+  aoResponder: AoResponder;
+}) {
   if (m.tipo === "voce")
     return <div className="balao voce">{m.texto}</div>;
 
   if (m.tipo === "erro")
     return <div className="balao erro">{m.texto}</div>;
+
+  if (m.tipo === "aviso")
+    return <div className="balao aviso">{m.texto}</div>;
+
+  if (m.tipo === "plano") {
+    const p = m.pergunta;
+    return (
+      <CartaoPlano
+        plano={m.plano}
+        pergunta={p}
+        decisao={m.decisao}
+        aoResponder={(aprovado, modo, motivo) =>
+          p ? aoResponder(p.id, aprovado, modo, motivo) : Promise.resolve(false)
+        }
+      />
+    );
+  }
+
+  if (m.tipo === "pergunta")
+    return (
+      <CartaoPergunta
+        pergunta={m.pergunta}
+        decisao={m.decisao}
+        aoResponder={(aprovado) => aoResponder(m.pergunta.id, aprovado)}
+      />
+    );
 
   if (m.tipo === "direto")
     return (
@@ -590,22 +893,31 @@ function Caixa({
   saude,
   motor,
   rodando,
+  anexos,
   aoTrocarMotor,
   aoEnviar,
+  aoAnexar,
+  aoParar,
   aoEntrarNaVoz,
   inicial = "",
 }: {
   saude: api.Saude | null;
   motor: string;
   rodando: boolean;
+  anexos: string[];
   aoTrocarMotor: (m: string) => void;
   aoEnviar: (t: string) => void;
+  aoAnexar: (arquivos: File[]) => void;
+  aoParar: () => void;
   aoEntrarNaVoz: () => void;
   /** Pergunta trazida da landing por `?q=`. Vazia no uso normal. */
   inicial?: string;
 }) {
   const [texto, setTexto] = useState(inicial);
   const area = useRef<HTMLTextAreaElement>(null);
+  // O <input type="file"> fica escondido: quem a pessoa vê é o clipe, que
+  // só "clica" no input por ela.
+  const seletor = useRef<HTMLInputElement>(null);
 
   /*
    * Chegou da landing: põe o cursor no fim do texto, pronto pra continuar
@@ -628,6 +940,15 @@ function Caixa({
 
   return (
     <div className="caixa">
+      {anexos.length > 0 && (
+        <div className="anexos" aria-label="Arquivos anexados">
+          {anexos.map((nome) => (
+            <span key={nome} className="anexo" title={nome}>
+              {nome}
+            </span>
+          ))}
+        </div>
+      )}
       <textarea
         ref={area}
         value={texto}
@@ -661,6 +982,34 @@ function Caixa({
               </option>
             ))}
           </select>
+          {/* A lista de extensões repete a do servidor
+              (seguranca.EXTENSOES_PERMITIDAS). Ela só filtra o seletor;
+              quem recusa de verdade é o servidor. */}
+          <input
+            ref={seletor}
+            type="file"
+            accept=".xlsx,.xls,.csv,.pdf,.txt"
+            multiple
+            hidden
+            onChange={(e) => {
+              const escolhidos = Array.from(e.target.files ?? []);
+              e.target.value = ""; // deixa escolher o mesmo arquivo de novo
+              if (escolhidos.length) aoAnexar(escolhidos);
+            }}
+          />
+          <button
+            className="voz"
+            onClick={() => seletor.current?.click()}
+            disabled={rodando}
+            title="Anexar arquivo"
+            aria-label="Anexar arquivo"
+          >
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none"
+              stroke="currentColor" strokeWidth="2" strokeLinecap="round"
+              strokeLinejoin="round" aria-hidden>
+              <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48" />
+            </svg>
+          </button>
           {/* Troca a conversa de texto pela de voz. O push-to-talk mora
               lá dentro — aqui é só o interruptor. */}
           <button
@@ -671,9 +1020,22 @@ function Caixa({
           >
             ◎
           </button>
-          <button className="enviar" onClick={mandar} disabled={rodando || !texto.trim()}>
-            ↑
-          </button>
+          {/* Enquanto a IVE trabalha, o enviar vira o freio. O PARAR nega
+              a pergunta pendente e segura o Excel no meio do lote. */}
+          {rodando ? (
+            <button
+              className="enviar parar"
+              onClick={aoParar}
+              title="Parar a IVE"
+              aria-label="Parar a IVE"
+            >
+              ■
+            </button>
+          ) : (
+            <button className="enviar" onClick={mandar} disabled={!texto.trim()}>
+              ↑
+            </button>
+          )}
         </div>
       </div>
     </div>

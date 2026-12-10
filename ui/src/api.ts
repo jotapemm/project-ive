@@ -46,6 +46,9 @@ export type Ferramenta = {
   name: string;
   description: string;
   input_schema: { properties?: Record<string, unknown>; required?: string[] };
+  // leitura = só olha · rascunho = cópia que a IVE nunca salva ·
+  // mundo = efeito de verdade, confirmado um por um. Ver ive/registry.py.
+  efeito: "leitura" | "rascunho" | "mundo";
   escrita: boolean;
 };
 
@@ -102,14 +105,16 @@ export const saude = () => pedir<Saude>("/saude");
 export const ferramentas = () => pedir<Ferramenta[]>("/ferramentas");
 export const historico = () => pedir<Execucao[]>("/historico");
 
-/** Passa pelo modelo. Custa tokens e demora. `motor` sobrescreve o padrão. */
 /**
- * Ferramentas de ESCRITA que esta interface autoriza sem perguntar.
+ * Ações de MUNDO que esta interface libera sem perguntar.
  *
- * O servidor nega toda escrita por padrão. Do outro lado de um HTTP não
- * há ninguém pra confirmar no meio da execução — e o loop do agente não
- * guarda tarefa pendente —, então a autorização vem antes, no pedido, e
- * vale só pra ele.
+ * O servidor nega toda ação de mundo por padrão. No /executar (o modo voz)
+ * não há como confirmar no meio da execução, então a autorização vem
+ * antes, no pedido, e vale só pra ele. Na sessão a lista também vale, para
+ * a pessoa não precisar clicar "sim" a cada música.
+ *
+ * A lista NÃO vale para escrita em rascunho (planilha): essa é decidida
+ * olhando o plano, e o servidor ignora qualquer nome dela aqui.
  *
  * `tocar_musica` está aqui por uma decisão consciente sobre CONSEQUÊNCIA:
  * o pior caso é sair a faixa errada, e isso custa um "não, a outra". Uma
@@ -122,6 +127,7 @@ export const historico = () => pedir<Execucao[]>("/historico");
  */
 const ESCRITAS_LIBERADAS = ["tocar_musica"];
 
+/** Passa pelo modelo. Custa tokens e demora. `motor` sobrescreve o padrão. */
 export const executar = (texto: string, motor?: string) =>
   pedir<Resultado>("/executar", {
     method: "POST",
@@ -170,4 +176,164 @@ export async function ouvir(audio: Blob): Promise<Transcricao> {
     throw new ErroDoServidor(resposta.status, corpo?.detail ?? `Erro ${resposta.status}`);
   }
   return corpo as Transcricao;
+}
+
+/* --- sessão: a conversa de vários turnos ------------------------------ */
+/*
+ * O /executar é um turno só. A sessão é a conversa: a IVE propõe um plano,
+ * espera você aprovar, pergunta no meio, para quando você manda. O turno
+ * roda no servidor, e a tela acompanha por SSE (ouvirSessao).
+ *
+ * Os tipos abaixo espelham ive/plano.py e ive/sessao.py. Se mudar lá,
+ * muda aqui.
+ */
+
+export type Modo = "automatico" | "passo_a_passo";
+
+export type Passo = {
+  numero: number;
+  descricao: string;
+  ferramenta: string;
+  alvo: string;
+  faixa: string;
+  reversivel: boolean;
+};
+
+export type Limite = {
+  o_que: string;
+  categoria: "falta_mao" | "falta_acesso" | "fora_do_escopo";
+};
+
+export type Plano = {
+  entendimento: string;
+  passos: Passo[];
+  tamanho: string;
+  limites: Limite[];
+  precisa_do_usuario: string[];
+};
+
+export type Pergunta = {
+  id: number;
+  categoria: "plano" | "passo" | "fora_do_plano" | "mundo";
+  resumo: string;
+  passo: Passo | null;
+  plano: Plano | null;
+};
+
+export type EstadoSessao = "pronta" | "rodando" | "esperando_voce" | "encerrada";
+
+/** O resultado de um turno — o mesmo do /executar, menos a trilha. */
+export type ResultadoTurno = Omit<Resultado, "trilha">;
+
+/*
+ * União discriminada: o campo `tipo` diz qual formato o resto tem. Num
+ * `switch (e.tipo)`, o TypeScript estreita o tipo sozinho em cada `case` —
+ * dentro de `case "plano"` ele já sabe que existe `e.plano`.
+ */
+export type Evento = { n: number } & (
+  | { tipo: "estado"; estado: EstadoSessao }
+  | { tipo: "trilha"; texto: string }
+  | { tipo: "plano"; plano: Plano }
+  | { tipo: "pergunta"; pergunta: Pergunta }
+  | { tipo: "pergunta_respondida"; id: number; aprovado: boolean }
+  | { tipo: "resposta"; resultado: ResultadoTurno }
+  | { tipo: "erro"; texto: string }
+);
+
+export const criarSessao = (motor?: string) =>
+  pedir<{ id: string }>("/sessoes", {
+    method: "POST",
+    body: JSON.stringify({ motor: motor ?? null, permitir: ESCRITAS_LIBERADAS }),
+  });
+
+/** Volta na hora (202). O que a IVE faz chega pelo ouvirSessao. */
+export const mandarMensagem = (id: string, texto: string) =>
+  pedir<void>(`/sessoes/${id}/mensagens`, {
+    method: "POST",
+    body: JSON.stringify({ texto }),
+  });
+
+export const responder = (
+  id: string,
+  perguntaId: number,
+  aprovado: boolean,
+  modo?: Modo,
+  motivo?: string,
+) =>
+  pedir<void>(`/sessoes/${id}/respostas`, {
+    method: "POST",
+    body: JSON.stringify({
+      pergunta: perguntaId,
+      aprovado,
+      modo: modo ?? "",
+      motivo: motivo ?? "",
+    }),
+  });
+
+/**
+ * Manda um arquivo para a conversa. Ele cai em dados/anexos/<sessão>/ —
+ * dentro da jaula, onde as ferramentas da IVE enxergam — e entra na
+ * próxima mensagem como "anexei isto".
+ *
+ * Mesmo cuidado do ouvir(): FormData, e o Content-Type fica com o
+ * navegador (ele põe o `boundary` do multipart).
+ */
+export async function anexar(id: string, arquivo: File): Promise<{ caminho: string }> {
+  const pacote = new FormData();
+  pacote.append("arquivo", arquivo, arquivo.name);
+
+  let resposta: Response;
+  try {
+    resposta = await fetch(`${BASE}/sessoes/${id}/anexos`, { method: "POST", body: pacote });
+  } catch {
+    throw new ErroDoServidor(0, "Servidor fora do ar.");
+  }
+  const corpo = await resposta.json().catch(() => null);
+  if (!resposta.ok) {
+    throw new ErroDoServidor(resposta.status, corpo?.detail ?? `Erro ${resposta.status}`);
+  }
+  return corpo as { caminho: string };
+}
+
+export const pararSessao = (id: string) =>
+  pedir<void>(`/sessoes/${id}/parar`, { method: "POST" });
+
+/**
+ * `keepalive` deixa o pedido sair mesmo com a aba fechando: é por ele que
+ * a sessão não fica órfã no servidor quando a pessoa fecha ou recarrega.
+ */
+export const encerrarSessao = (id: string) =>
+  pedir<void>(`/sessoes/${id}`, { method: "DELETE", keepalive: true });
+
+/**
+ * Escuta o que a IVE está fazendo, evento por evento, a partir do `desde`.
+ *
+ * EventSource é o cliente de SSE que já vem no navegador. Se a conexão
+ * cair, ELE reconecta sozinho e manda o cabeçalho Last-Event-ID com o
+ * último número que viu — o servidor continua dali, sem repetir nada.
+ *
+ * Fecha sozinho quando o turno acaba (estado pronta ou encerrada): o
+ * servidor também fecha, e sem o close() o navegador entenderia como
+ * queda e reconectaria pra sempre. Devolve a função que fecha antes.
+ */
+export function ouvirSessao(
+  id: string,
+  desde: number,
+  aoEvento: (e: Evento) => void,
+  aoFalhar?: () => void,
+): () => void {
+  const fonte = new EventSource(`${BASE}/sessoes/${id}/eventos?desde=${desde}`);
+  fonte.onmessage = (m) => {
+    const e = JSON.parse(m.data) as Evento;
+    aoEvento(e);
+    if (e.tipo === "estado" && (e.estado === "pronta" || e.estado === "encerrada")) {
+      fonte.close();
+    }
+  };
+  fonte.onerror = () => {
+    // CLOSED = o navegador desistiu (ex.: 404, servidor reiniciou e a
+    // sessão sumiu). Enquanto está só reconectando, não é falha ainda.
+    if (fonte.readyState === EventSource.CLOSED) aoFalhar?.();
+  };
+  return () => fonte.close();
 }
