@@ -47,6 +47,25 @@ class MotorNuvem:
     def abrir(self, pedido: str) -> list:
         return [{"role": "user", "content": pedido}]
 
+    def anotar_pedido(self, historico: list, texto: str) -> None:
+        """
+        A pessoa falou de novo. Normalmente vira uma mensagem 'user' nova.
+
+        Mas a API recusa com 400 duas mensagens 'user' seguidas, e às vezes
+        o histórico já termina na vez da pessoa: o turno anterior parou no
+        meio (PARAR, resposta cortada) e a última mensagem é dela — os
+        resultados de ferramenta, ou o próprio pedido. Aí o texto novo
+        entra NA MESMA mensagem, como mais um bloco, no fim: a API exige
+        que os tool_result venham antes de qualquer texto.
+        """
+        if not historico or historico[-1]["role"] != "user":
+            historico.append({"role": "user", "content": texto})
+            return
+        ultima = historico[-1]
+        if isinstance(ultima["content"], str):
+            ultima["content"] = [{"type": "text", "text": ultima["content"]}]
+        ultima["content"].append({"type": "text", "text": texto})
+
     def conversar(self, historico: list, ferramentas: list[dict]) -> Resposta:
         # O motor TRADUZ: nada de exceção da biblioteca da Anthropic sai
         # daqui. Quem chama só conhece ErroDeMotor — é o que permite o
