@@ -65,6 +65,11 @@ class MotorLocal:
             {"role": "user", "content": pedido},
         ]
 
+    def anotar_pedido(self, historico: list, texto: str) -> None:
+        # O Ollama aceita duas mensagens 'user' seguidas, então aqui não
+        # tem o malabarismo da nuvem: é sempre uma mensagem nova.
+        historico.append({"role": "user", "content": texto})
+
     @staticmethod
     def _traduzir_cardapio(ferramentas: list[dict]) -> list[dict]:
         """
