@@ -44,6 +44,22 @@ CREATE TABLE IF NOT EXISTS chamadas (
 );
 
 CREATE INDEX IF NOT EXISTS idx_chamadas_exec ON chamadas(execucao_id);
+
+-- O que a PESSOA decidiu: aprovou o plano? aprovou o passo? a escrita
+-- fora do plano? Junto com as chamadas, responde "quem autorizou isso?".
+-- `dados` guarda o que ela viu na hora (o plano inteiro, por exemplo).
+CREATE TABLE IF NOT EXISTS decisoes (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    execucao_id  INTEGER NOT NULL REFERENCES execucoes(id),
+    momento      TEXT NOT NULL,
+    tipo         TEXT NOT NULL,
+    resumo       TEXT,
+    aprovado     INTEGER NOT NULL,
+    motivo       TEXT,
+    dados        TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_decisoes_exec ON decisoes(execucao_id);
 """
 
 
@@ -58,6 +74,9 @@ def _conectar(caminho: Optional[Path] = None) -> sqlite3.Connection:
 _COLUNAS_NOVAS = {
     "cache_criacao": "INTEGER DEFAULT 0",
     "cache_leitura": "INTEGER DEFAULT 0",
+    # A sessão a que o turno pertence (ive/sessao.py). Vazia nas execuções
+    # de um turno só: /executar, a voz e o terminal.
+    "sessao": "TEXT",
 }
 
 
@@ -85,12 +104,13 @@ def _resumir(valor: Any, limite: int = 4000) -> str:
 
 
 def abrir_execucao(pedido: str, usuario: str = "local",
-                   modelo: Optional[str] = None) -> int:
+                   modelo: Optional[str] = None,
+                   sessao: Optional[str] = None) -> int:
     with _conectar() as con:
         cur = con.execute(
-            "INSERT INTO execucoes (iniciada_em, usuario, pedido, modelo) "
-            "VALUES (?,?,?,?)",
-            (_agora(), usuario, pedido, modelo or config.MODELO),
+            "INSERT INTO execucoes (iniciada_em, usuario, pedido, modelo, sessao) "
+            "VALUES (?,?,?,?,?)",
+            (_agora(), usuario, pedido, modelo or config.MODELO, sessao),
         )
         return cur.lastrowid
 
@@ -116,6 +136,32 @@ def registrar_chamada(
                 _resumir(saida) if saida is not None else None,
                 erro,
                 ms,
+            ),
+        )
+
+
+def registrar_decisao(
+    execucao_id: int,
+    tipo: str,
+    resumo: str,
+    aprovado: bool,
+    motivo: str = "",
+    dados: Any = None,
+) -> None:
+    """tipo: 'plano', 'passo', 'fora_do_plano' ou 'mundo'."""
+    with _conectar() as con:
+        con.execute(
+            "INSERT INTO decisoes "
+            "(execucao_id, momento, tipo, resumo, aprovado, motivo, dados) "
+            "VALUES (?,?,?,?,?,?,?)",
+            (
+                execucao_id,
+                _agora(),
+                tipo,
+                _resumir(resumo),
+                int(aprovado),
+                motivo,
+                _resumir(dados) if dados is not None else None,
             ),
         )
 
@@ -164,4 +210,12 @@ def detalhe(execucao_id: int) -> Optional[dict]:
             "SELECT momento, ferramenta, entrada, saida, erro, ms "
             "FROM chamadas WHERE execucao_id=? ORDER BY id", (execucao_id,)
         )
-        return {**dict(linha), "chamadas": [dict(c) for c in chamadas]}
+        decisoes = con.execute(
+            "SELECT momento, tipo, resumo, aprovado, motivo, dados "
+            "FROM decisoes WHERE execucao_id=? ORDER BY id", (execucao_id,)
+        )
+        return {
+            **dict(linha),
+            "chamadas": [dict(c) for c in chamadas],
+            "decisoes": [dict(d) for d in decisoes],
+        }
