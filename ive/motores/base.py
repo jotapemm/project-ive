@@ -52,6 +52,9 @@ class Motor(Protocol):
     def abrir(self, pedido: str) -> list:
         """Cria o histórico inicial no formato deste provedor."""
 
+    def anotar_pedido(self, historico: list, texto: str) -> None:
+        """A pessoa falou de novo, na mesma conversa (turno 2 em diante)."""
+
     def conversar(self, historico: list, ferramentas: list[dict]) -> Resposta:
         """Uma ida ao modelo."""
 
