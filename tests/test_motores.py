@@ -64,3 +64,50 @@ def test_traducao_usa_o_envelope_que_o_ollama_espera():
     assert all(t["type"] == "function" for t in traduzido)
     # 'input_schema' é nome da Anthropic e não pode vazar pro lado de cá.
     assert all("input_schema" not in t["function"] for t in traduzido)
+
+
+# --- vários turnos ---------------------------------------------------------
+# A API recusa com 400 dois turnos 'user' seguidos. Quando a pessoa fala de
+# novo e o histórico já termina na vez dela (resultado de ferramenta, ou um
+# turno que parou no meio), o texto novo entra NA MESMA mensagem.
+
+def test_anotar_pedido_junta_com_turno_user_pendente(monkeypatch):
+    from ive.motores.nuvem import MotorNuvem
+    monkeypatch.setattr("ive.config.API_KEY", "sk-ant-teste-falsa")
+    motor = MotorNuvem()  # não chama a rede: só monta o cliente
+    historico = [
+        {"role": "user", "content": "lista os arquivos"},
+        {"role": "assistant", "content": [
+            {"type": "tool_use", "id": "t1", "name": "listar_arquivos", "input": {}}]},
+        {"role": "user", "content": [
+            {"type": "tool_result", "tool_use_id": "t1", "content": "{}"}]},
+    ]
+    motor.anotar_pedido(historico, "e agora?")
+    assert len(historico) == 3
+    assert historico[-1]["content"][-1] == {"type": "text", "text": "e agora?"}
+
+
+def test_anotar_pedido_junta_com_texto_simples(monkeypatch):
+    from ive.motores.nuvem import MotorNuvem
+    monkeypatch.setattr("ive.config.API_KEY", "sk-ant-teste-falsa")
+    historico = MotorNuvem().abrir("a")
+    MotorNuvem().anotar_pedido(historico, "b")
+    assert historico == [{"role": "user", "content": [
+        {"type": "text", "text": "a"}, {"type": "text", "text": "b"}]}]
+
+
+def test_anotar_pedido_depois_da_resposta_abre_turno_novo(monkeypatch):
+    from ive.motores.nuvem import MotorNuvem
+    monkeypatch.setattr("ive.config.API_KEY", "sk-ant-teste-falsa")
+    historico = [{"role": "user", "content": "oi"},
+                 {"role": "assistant", "content": [{"type": "text", "text": "olá"}]}]
+    MotorNuvem().anotar_pedido(historico, "tudo bem?")
+    assert historico[-1] == {"role": "user", "content": "tudo bem?"}
+
+
+def test_motor_local_anota_pedido_como_mensagem_nova():
+    # __new__ pula o __init__, que tentaria falar com o Ollama
+    motor = MotorLocal.__new__(MotorLocal)
+    historico = [{"role": "system", "content": "x"}, {"role": "user", "content": "a"}]
+    motor.anotar_pedido(historico, "b")
+    assert historico[-1] == {"role": "user", "content": "b"} and len(historico) == 3
