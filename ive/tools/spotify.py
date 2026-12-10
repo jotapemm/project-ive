@@ -175,7 +175,7 @@ def buscar_musica(termo: str, quantos: int = 5) -> dict:
         },
         "required": ["uri", "rotulo"],
     },
-    escrita=True,
+    efeito="mundo",
 )
 def tocar_musica(uri: str, rotulo: str = "") -> dict:
     """
