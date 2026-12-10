@@ -77,16 +77,142 @@ def test_listar_arquivos_enxerga_a_planilha():
 # DECISÃO consciente, não um detalhe de implementação: toda escrita passa
 # pelo portão de aprovação, e a interface escolhe o que fica liberado sem
 # perguntar (ver ESCRITAS_LIBERADAS em ui/src/api.ts).
-ESCRITAS_CONHECIDAS = {"tocar_musica"}
+ESCRITAS_CONHECIDAS = {"tocar_musica", "escrever_celulas"}
 
 def test_so_essas_ferramentas_escrevem():
     achadas = {n for n in registry.listar() if registry.eh_escrita(n)}
     assert achadas == ESCRITAS_CONHECIDAS
 
 
+# --- níveis de efeito ----------------------------------------------------
+# Escrever deixou de ser sim/não. 'rascunho' cabe na aprovação de um plano;
+# 'mundo' pede confirmação uma por uma, sempre. Ver ive/registry.py.
+
+SCHEMA_VAZIO = {"type": "object", "properties": {}, "required": []}
+
+
+def test_efeito_invalido_recusado():
+    with pytest.raises(ValueError):
+        registry.ferramenta(nome="_x", descricao="x", schema=SCHEMA_VAZIO,
+                            efeito="escrita")(lambda: None)
+    assert "_x" not in registry.listar()
+
+
+def test_rascunho_sem_alvo_recusado():
+    """Sem alvo, o contrato do plano não tem o que conferir: recusa."""
+    with pytest.raises(ValueError):
+        registry.ferramenta(nome="_y", descricao="y", schema=SCHEMA_VAZIO,
+                            efeito="rascunho")(lambda: None)
+    assert "_y" not in registry.listar()
+
+
+def test_niveis_conhecidos():
+    assert registry.efeito("ler_planilha") == "leitura"
+    assert registry.efeito("tocar_musica") == "mundo"
+
+
+def test_descricao_avisa_o_modelo_do_efeito():
+    specs = {s["name"]: s for s in registry.especificacao_para_api()}
+    assert specs["tocar_musica"]["description"].startswith("[mundo] ")
+    assert not specs["ler_planilha"]["description"].startswith("[")
+
+
 def test_ferramenta_fora_do_cardapio_e_bloqueada():
     with pytest.raises(registry.FerramentaDesconhecida):
         registry.executar("enviar_email", {"para": "alguem@exemplo.com"})
+
+
+# --- excel ao vivo -----------------------------------------------------
+# Nenhum destes abre o Excel: o que se prova aqui é o que acontece ANTES
+# dele — a recusa do lote ruim e a chave que o contrato do plano compara.
+
+import threading  # noqa: E402
+from types import SimpleNamespace  # noqa: E402
+
+from ive import config, seguranca  # noqa: E402
+from ive.tools import excel  # noqa: E402
+
+
+@pytest.mark.parametrize("ruim", ["A:A", "A1:XFD1048576", "Plan2!A1", "F0", "F2\n", ""])
+def test_endereco_fora_do_formato_recusado(ruim, dados_tmp):
+    # Pasta de dados descartável: no dados/ de verdade o rascunho pode já
+    # existir (a IVE nunca apaga um), e o teste mentiria em vermelho.
+    (dados_tmp / PLANILHA).write_bytes(b"")
+    with pytest.raises(excel.ErroExcel):
+        excel.escrever_celulas(PLANILHA, [{"endereco": ruim, "valor": "x"}])
+    # recusou ANTES de abrir o Excel: nem o rascunho chegou a ser criado
+    assert not (dados_tmp / "clientes_agosto (rascunho IVE).xlsx").exists()
+
+
+def test_texto_vai_como_texto_e_numero_como_numero():
+    assert excel._literal("=1+1") == "'=1+1"
+    assert excel._literal("01234567000189") == "'01234567000189"
+    assert excel._literal(1500) == 1500
+
+
+@pytest.mark.parametrize("escrito", [
+    "clientes_agosto.xlsx",
+    "./Clientes_Agosto.xlsx",
+    "clientes_agosto (rascunho IVE).xlsx",
+])
+def test_mesmo_arquivo_escrito_de_jeitos_diferentes(escrito):
+    """O plano diz um nome, o modelo escreve outro: é o mesmo arquivo."""
+    assert seguranca.chave_de_arquivo(escrito) == "clientes_agosto.xlsx"
+
+
+def test_arquivo_diferente_tem_outra_chave():
+    assert (seguranca.chave_de_arquivo("clientes_setembro.xlsx")
+            != seguranca.chave_de_arquivo("clientes_agosto.xlsx"))
+
+
+def test_chave_de_arquivo_respeita_a_jaula():
+    with pytest.raises(CaminhoRecusado):
+        seguranca.chave_de_arquivo("../segredo.xlsx")
+
+
+def test_alvo_do_excel():
+    a = registry.alvo_de("escrever_celulas", {
+        "caminho": "clientes_agosto.xlsx",
+        "celulas": [{"endereco": "f2", "valor": "ok"}],
+    })
+    assert a == registry.Alvo("clientes_agosto.xlsx", ("F2",))
+
+
+class _CelulaFalsa:
+    value = None
+
+    def select(self):
+        pass
+
+
+class _AbaFalsa:
+    def __init__(self):
+        self.celulas: dict = {}
+
+    def activate(self):
+        pass
+
+    def range(self, endereco):
+        return self.celulas.setdefault(endereco, _CelulaFalsa())
+
+
+def test_parar_durante_a_abertura_do_excel_vale(monkeypatch):
+    # A pessoa aperta PARAR enquanto o Excel ainda está abrindo (uns 6 s na
+    # primeira vez). O freio tem que segurar o lote inteiro: a ferramenta
+    # não pode soltá-lo por conta própria depois de abrir.
+    monkeypatch.setattr(excel, "_parar", threading.Event())  # freio limpo, só deste teste
+    monkeypatch.setattr(config, "EXCEL_RITMO", 0)
+    aba = _AbaFalsa()
+
+    def abrir_lento(caminho):
+        excel.parar()
+        return SimpleNamespace(sheets=[aba]), "x (rascunho IVE).xlsx", "já estava desligado"
+
+    monkeypatch.setattr(excel, "_abrir_rascunho", abrir_lento)
+    r = excel.escrever_celulas(PLANILHA, [{"endereco": "F2", "valor": "ok"},
+                                          {"endereco": "F3", "valor": "ok"}])
+    assert r["escritas"] == 0 and r["parado_pelo_usuario"] is True
+    assert all(c.value is None for c in aba.celulas.values())
 
 
 def test_toda_ferramenta_tem_schema_valido():
