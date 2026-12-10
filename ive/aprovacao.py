@@ -1,20 +1,21 @@
 """
 Portão de aprovação das ferramentas de escrita.
 
-O `registry` já separa leitura de escrita: `escrita=True` marca a
-ferramenta capaz de causar efeito no mundo — tocar música, mandar e-mail,
-gravar arquivo. Este arquivo é o que faltava do outro lado da promessa:
+O `registry` já separa as ferramentas pelo efeito (leitura, rascunho,
+mundo): as que não são leitura escrevem em algum lugar — o rascunho de
+uma planilha, ou o mundo de verdade (tocar música, mandar e-mail). Este arquivo é o que faltava do outro lado da promessa:
 quem decide se aquele efeito acontece.
 
 O portão é uma FUNÇÃO INJETADA por quem chama o loop, e não estado
-guardado aqui. O motivo é o desenho do resto do sistema: `loop.rodar()` é
-síncrono e não guarda contexto entre execuções — "acabou a tarefa, some",
-de propósito. Não existe onde parar uma tarefa no meio e esperar alguém
-clicar. Então quem sabe como perguntar é quem chamou:
+guardado aqui. O loop (`loop.Tarefa`) não sabe se do outro lado tem um
+terminal, uma tela ou ninguém — então quem sabe como perguntar é quem
+chamou:
 
     CLI        pergunta no terminal e espera o enter
-    HTTP       não tem humano na frente; exige autorização ANTES, no
-               próprio pedido, e nega o que não estiver na lista
+    sessão     a thread da tarefa espera a pessoa clicar na tela
+               (ive/sessao.py)
+    HTTP       /executar não tem humano na frente; exige autorização
+               ANTES, no próprio pedido, e nega o que não estiver na lista
     testes     permitem ou negam à vontade, sem nada de verdade rodando
 
 O padrão é `negar_tudo`, e isso não é excesso de zelo: é o que garante
@@ -28,22 +29,40 @@ recebe uma URL, quem confere é a ferramenta. Aqui se decide só uma coisa
 """
 
 from dataclasses import dataclass, field
-from typing import Callable, Iterable
+from typing import Callable, Iterable, Optional
+
+from .plano import Passo, Plano
 
 
 @dataclass(frozen=True)
 class Pedido:
-    """O que o modelo quer fazer. Congelado: o portão julga, não altera."""
+    """
+    O que o modelo quer fazer. Congelado: o portão julga, não altera.
+
+    `tipo` diz POR QUE a pergunta existe (ver plano.classificar):
+
+        mundo           efeito no mundo — pergunta sempre, uma por uma
+        passo           modo passo a passo: aprovar este passo do plano
+        fora_do_plano   escrita que nenhum passo aprovado cobre
+    """
 
     ferramenta: str
     entrada: dict = field(default_factory=dict)
+    tipo: str = "mundo"
+    passo: Optional[Passo] = None
 
     def resumo(self) -> str:
         """Uma linha legível, do jeito que um humano decide olhando."""
         if not self.entrada:
-            return self.ferramenta + "()"
-        partes = ", ".join(f"{k}={v!r}" for k, v in self.entrada.items())
-        return f"{self.ferramenta}({partes})"
+            chamada = self.ferramenta + "()"
+        else:
+            partes = ", ".join(f"{k}={v!r}" for k, v in self.entrada.items())
+            chamada = f"{self.ferramenta}({partes})"
+        if self.tipo == "fora_do_plano":
+            return "fora do plano: " + chamada
+        if self.tipo == "passo" and self.passo is not None:
+            return f"passo {self.passo.numero} ({self.passo.descricao}): {chamada}"
+        return chamada
 
 
 @dataclass(frozen=True)
@@ -54,6 +73,25 @@ class Decisao:
 
 #: Assinatura de qualquer portão.
 Portao = Callable[[Pedido], Decisao]
+
+
+@dataclass(frozen=True)
+class DecisaoPlano:
+    """
+    A resposta da pessoa ao plano inteiro.
+
+    `modo` só vale quando aprovado: "automatico" (os passos de rascunho
+    correm sem perguntar) ou "passo_a_passo" (cada passo pede um sim).
+    """
+
+    aprovado: bool
+    modo: str = ""
+    motivo: str = ""
+
+
+#: Assinatura de quem decide sobre um plano. Mesma ideia do Portao: é
+#: injetado por quem chama, e o padrão recusa.
+PortaoDePlano = Callable[[Plano], DecisaoPlano]
 
 
 def negar_tudo(pedido: Pedido) -> Decisao:
@@ -89,6 +127,14 @@ def permitir_apenas(nomes: Iterable[str]) -> Portao:
     liberadas = set(nomes)
 
     def portao(pedido: Pedido) -> Decisao:
+        # Passo de plano e escrita fora do plano dependem de alguém ter
+        # LIDO o plano. Uma lista escrita antes do plano existir não leu.
+        if pedido.tipo != "mundo":
+            return Decisao(
+                False,
+                f"'{pedido.ferramenta}' precisa de alguém olhando o plano, e "
+                "este pedido não tem quem aprove.",
+            )
         if pedido.ferramenta in liberadas:
             return Decisao(True, "autorizada no pedido")
         return Decisao(
@@ -127,3 +173,48 @@ def perguntar_no_terminal(pedido: Pedido) -> Decisao:
     if resposta in ("s", "sim", "y", "yes"):
         return Decisao(True, "aprovada no terminal")
     return Decisao(False, "Recusada pelo usuário.")
+
+
+# --- decisão sobre o plano ------------------------------------------------
+
+def recusar_plano(plano: Plano) -> DecisaoPlano:
+    """O padrão. Sem ninguém para ler o plano, ele não vira contrato."""
+    return DecisaoPlano(
+        False,
+        motivo="Não há ninguém nesta execução para aprovar um plano. "
+               "Explique à pessoa o que você faria.",
+    )
+
+
+def plano_no_terminal(plano: Plano) -> DecisaoPlano:
+    """
+    Mostra o plano e pergunta o modo. Mesmas regras de perguntar_no_terminal:
+    o padrão é NÃO, e sem terminal interativo também é não.
+    """
+    import sys
+
+    if not sys.stdin or not sys.stdin.isatty():
+        return DecisaoPlano(False, motivo="Sem terminal interativo para aprovar o plano.")
+
+    print(f"\n  ▸ O IVE entendeu: {plano.entendimento}")
+    for p in plano.passos:
+        onde = f" em {p.alvo}" if p.alvo else ""
+        faixa = f" [{p.faixa}]" if p.faixa else ""
+        print(f"    {p.numero}. {p.descricao} — {p.ferramenta}{onde}{faixa}")
+    print(f"    tamanho: {plano.tamanho}")
+    for limite in plano.limites:
+        print(f"    não consigo: {limite.o_que} ({limite.categoria})")
+    for falta in plano.precisa_do_usuario:
+        print(f"    preciso de você: {falta}")
+
+    try:
+        resposta = input("    Aprovar? [a]utomático / [p]asso a passo / [N]ão ").strip().lower()
+    except (EOFError, KeyboardInterrupt):
+        print()
+        return DecisaoPlano(False, motivo="Aprovação interrompida pelo usuário.")
+
+    if resposta in ("a", "automatico", "automático"):
+        return DecisaoPlano(True, modo="automatico", motivo="aprovado no terminal")
+    if resposta in ("p", "passo", "passo a passo"):
+        return DecisaoPlano(True, modo="passo_a_passo", motivo="aprovado no terminal")
+    return DecisaoPlano(False, motivo="Recusado pelo usuário.")
