@@ -1,0 +1,188 @@
+/**
+ * O plano e as perguntas da IVE, na conversa.
+ *
+ * Antes de escrever, a IVE mostra o que entendeu e o que vai fazer. A
+ * pessoa aprova (acompanhando tudo, ou passo a passo) ou recusa dizendo
+ * por quê. Depois de respondido, o cartão fica no histórico só para
+ * leitura, com a decisão escrita embaixo.
+ *
+ * Os botões somem no primeiro clique: aprovar duas vezes seria pedir duas
+ * vezes a mesma coisa ao servidor, e a segunda volta como erro. Se a
+ * resposta não chegar (rede, servidor), eles voltam: sem isso a pergunta
+ * ficaria pendurada, e só o PARAR a destravaria.
+ */
+
+import { useState } from "react";
+import type * as api from "./api";
+
+/** Devolve se a resposta chegou ao servidor. */
+export type AoResponder = (
+  aprovado: boolean,
+  modo?: api.Modo,
+  motivo?: string,
+) => Promise<boolean>;
+
+const CATEGORIA: Record<api.Limite["categoria"], string> = {
+  falta_mao: "falta a mão",
+  falta_acesso: "falta acesso",
+  fora_do_escopo: "fora do escopo",
+};
+
+export function CartaoPlano({
+  plano,
+  pergunta,
+  decisao,
+  aoResponder,
+}: {
+  plano: api.Plano;
+  /** Só existe quando o plano espera aprovação. Sem ela, o cartão só informa. */
+  pergunta?: api.Pergunta;
+  decisao?: string;
+  aoResponder: AoResponder;
+}) {
+  const [recusando, setRecusando] = useState(false);
+  const [motivo, setMotivo] = useState("");
+  const [enviado, setEnviado] = useState(false);
+  const aberta = !!pergunta && !decisao && !enviado;
+
+  async function responder(aprovado: boolean, modo?: api.Modo) {
+    setEnviado(true);
+    const chegou = await aoResponder(aprovado, modo, aprovado ? undefined : motivo.trim());
+    if (!chegou) setEnviado(false);
+  }
+
+  return (
+    <div className="balao ive cartao">
+      <span className="etiqueta topo">plano</span>
+      <p className="entendimento">{plano.entendimento}</p>
+
+      {plano.passos.length > 0 && (
+        <ol className="passos">
+          {plano.passos.map((p) => (
+            <li key={p.numero}>
+              <span>{p.descricao}</span>
+              <code>
+                {p.ferramenta}
+                {p.alvo && ` · ${p.alvo}`}
+                {p.faixa && ` [${p.faixa}]`}
+              </code>
+              {!p.reversivel && <em className="irreversivel">não dá pra desfazer</em>}
+            </li>
+          ))}
+        </ol>
+      )}
+
+      <p className="tamanho">tamanho: {plano.tamanho}</p>
+
+      {plano.limites.length > 0 && (
+        <ul className="limites">
+          {plano.limites.map((l, i) => (
+            <li key={i}>
+              <span className="categoria">{CATEGORIA[l.categoria]}</span> {l.o_que}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {plano.precisa_do_usuario.length > 0 && (
+        <div className="precisa">
+          <h4>Preciso de você</h4>
+          <ul>
+            {plano.precisa_do_usuario.map((x, i) => (
+              <li key={i}>{x}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {aberta && !recusando && (
+        <div className="acoes">
+          <button className="sim" onClick={() => responder(true, "automatico")}>
+            Aprovar e acompanhar
+          </button>
+          <button onClick={() => responder(true, "passo_a_passo")}>
+            Aprovar passo a passo
+          </button>
+          <button className="nao" onClick={() => setRecusando(true)}>
+            Recusar
+          </button>
+        </div>
+      )}
+
+      {aberta && recusando && (
+        <div className="motivo">
+          <textarea
+            autoFocus
+            rows={2}
+            value={motivo}
+            onChange={(e) => setMotivo(e.target.value)}
+            placeholder="O que está errado — ou a resposta para o que eu preciso de você"
+          />
+          <div className="acoes">
+            <button className="nao" onClick={() => responder(false)}>
+              Recusar
+            </button>
+            <button onClick={() => setRecusando(false)}>Voltar</button>
+          </div>
+        </div>
+      )}
+
+      {decisao && <p className="decisao">{decisao}</p>}
+    </div>
+  );
+}
+
+const TITULO: Record<Exclude<api.Pergunta["categoria"], "plano">, string> = {
+  passo: "Próximo passo",
+  fora_do_plano: "Fora do plano",
+  mundo: "Ação no mundo",
+};
+
+export function CartaoPergunta({
+  pergunta,
+  decisao,
+  aoResponder,
+}: {
+  pergunta: api.Pergunta;
+  decisao?: string;
+  aoResponder: AoResponder;
+}) {
+  const [enviado, setEnviado] = useState(false);
+  const aberta = !decisao && !enviado;
+  const categoria = pergunta.categoria === "plano" ? "passo" : pergunta.categoria;
+
+  async function responder(aprovado: boolean) {
+    setEnviado(true);
+    if (!(await aoResponder(aprovado))) setEnviado(false);
+  }
+
+  return (
+    <div className={`balao ive cartao pergunta-${categoria}`}>
+      <span className="etiqueta topo">{TITULO[categoria]}</span>
+      {pergunta.passo && (
+        <p className="entendimento">
+          Passo {pergunta.passo.numero}: {pergunta.passo.descricao}
+        </p>
+      )}
+      {categoria === "fora_do_plano" && (
+        <p className="entendimento">
+          A IVE quer escrever algo que o plano aprovado não cobre.
+        </p>
+      )}
+      <code className="resumo">{pergunta.resumo}</code>
+
+      {aberta && (
+        <div className="acoes">
+          <button className="sim" onClick={() => responder(true)}>
+            Aprovar
+          </button>
+          <button className="nao" onClick={() => responder(false)}>
+            Recusar
+          </button>
+        </div>
+      )}
+
+      {decisao && <p className="decisao">{decisao}</p>}
+    </div>
+  );
+}
