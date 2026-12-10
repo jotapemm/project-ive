@@ -5,6 +5,8 @@ Duas famílias de rota, e a diferença entre elas é o projeto inteiro:
 
     POST /executar          passa pelo MODELO. Para intenção vaga:
                             "confere se tem e-mail repetido na de agosto"
+    /sessoes/...            também passa pelo modelo, mas como conversa:
+                            vários turnos, plano, PARAR, anexos
 
     POST /ferramentas/{n}   chama a automação DIRETO, sem IA no meio.
     GET  /historico         Para intenção exata: um botão não precisa de
@@ -20,17 +22,18 @@ Escuta só em 127.0.0.1. Isto NÃO é um servidor de internet: não tem
 autenticação, e os dados são de cliente real.
 """
 
+import json
 import os
 import tempfile
 from contextlib import asynccontextmanager
-from typing import Any, Optional
+from typing import Any, Iterator, Optional
 
-from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi import FastAPI, File, Header, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import Response
+from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel
 
-from . import aprovacao, config, fala, logdb, motores, registry, voz
+from . import aprovacao, config, fala, logdb, motores, registry, sessao, voz
 from .loop import rodar
 from .motores import ErroDeMotor
 from .seguranca import CaminhoRecusado
@@ -61,12 +64,12 @@ class Pedido(BaseModel):
     # Sobrescreve IVE_MOTOR nesta execução — deixa a tela comparar os dois
     # cérebros no mesmo pedido, sem reiniciar nada.
     motor: Optional[str] = None
-    # Ferramentas de ESCRITA autorizadas para este pedido, por nome.
+    # Ações de MUNDO autorizadas para este pedido, por nome.
     #
-    # Do outro lado de um HTTP não há ninguém para perguntar no meio da
-    # execução, e o loop não guarda tarefa pendente — então a autorização
-    # vem ANTES, junto do pedido, e vale só para ele. Lista vazia (o
-    # padrão) significa execução somente leitura.
+    # O /executar é um turno só, sem ninguém para perguntar no meio — então
+    # a autorização vem ANTES, junto do pedido, e vale só para ele. Lista
+    # vazia (o padrão) significa execução somente leitura. Escrita com
+    # plano precisa de alguém lendo o plano: isso é a sessão (/sessoes).
     permitir: list[str] = []
 
 
@@ -134,12 +137,156 @@ def executar(p: Pedido) -> dict:
     return {**resultado, "trilha": trilha}
 
 
+# --- família 1, com conversa: a sessão ---------------------------------
+#
+# O /executar é um turno só. A sessão é a conversa: vários turnos, o plano
+# esperando a pessoa aprovar, o botão PARAR. O turno roda numa thread (ver
+# ive/sessao.py) e a tela acompanha pelo /eventos, que é SSE: uma conexão
+# que fica aberta e recebe uma linha a cada coisa que acontece.
+
+class NovaSessao(BaseModel):
+    motor: Optional[str] = None
+    # Ações de MUNDO liberadas na interface (ex.: tocar música). Rascunho
+    # nunca entra aqui: escrita com plano é decidida olhando o plano.
+    permitir: list[str] = []
+
+
+class Mensagem(BaseModel):
+    texto: str
+
+
+class RespostaDaPessoa(BaseModel):
+    pergunta: int
+    aprovado: bool
+    modo: str = ""     # só para plano: "automatico" ou "passo_a_passo"
+    motivo: str = ""
+
+
+def _sessao(sid: str) -> sessao.Sessao:
+    try:
+        return sessao.obter(sid)
+    except KeyError:
+        raise HTTPException(404, f"Sessão {sid} não existe.")
+
+
+@app.post("/sessoes", status_code=201)
+def criar_sessao(p: NovaSessao) -> dict:
+    try:
+        s = sessao.criar(motor=p.motor, permitir=p.permitir)
+    except ErroDeMotor as e:
+        raise HTTPException(503, str(e))
+    return {"id": s.id}
+
+
+@app.post("/sessoes/{sid}/mensagens", status_code=202)
+def mandar_mensagem(sid: str, m: Mensagem) -> Response:
+    """Começa um turno e volta NA HORA. O resultado chega pelo /eventos."""
+    s = _sessao(sid)
+    if not m.texto.strip():
+        raise HTTPException(400, "Mensagem vazia.")
+    try:
+        s.mandar(m.texto)
+    except sessao.SessaoOcupada as e:
+        raise HTTPException(409, str(e))
+    return Response(status_code=202)
+
+
+def _fluxo(s: sessao.Sessao, desde: int) -> Iterator[str]:
+    """
+    O SSE em si: texto puro, um evento por bloco, separados por linha vazia.
+
+        id: 7
+        data: {"n": 7, "tipo": "trilha", ...}
+
+    O `id` é o que o navegador guarda e devolve no cabeçalho Last-Event-ID
+    quando a conexão cai e ele reconecta sozinho.
+    """
+    n = desde
+    while True:
+        eventos, terminou = s.eventos_desde(n, espera=15.0)
+        if not eventos and not terminou:
+            # 15 s calado: uma linha de comentário (começa com ':') só pra
+            # proxy nenhum achar que a conexão morreu e derrubar.
+            yield ": ping\n\n"
+            continue
+        for e in eventos:
+            yield f"id: {e['n']}\ndata: {json.dumps(e, ensure_ascii=False, default=str)}\n\n"
+            n = e["n"] + 1
+        if terminou:
+            return  # a tela abre outro fluxo no próximo turno
+
+
+@app.get("/sessoes/{sid}/eventos")
+def eventos(sid: str, desde: int = 0,
+            last_event_id: Optional[str] = Header(default=None)) -> StreamingResponse:
+    s = _sessao(sid)
+    # O cabeçalho ganha do ?desde: é a memória do próprio navegador do que
+    # ele já recebeu. Ele manda o último VISTO, então começamos do seguinte.
+    if last_event_id is not None:
+        try:
+            desde = int(last_event_id) + 1
+        except ValueError:
+            raise HTTPException(400, "Last-Event-ID precisa ser um número.")
+    return StreamingResponse(
+        _fluxo(s, desde),
+        media_type="text/event-stream",
+        # no-store: nada de cache guardar a conversa. X-Accel-Buffering:
+        # avisa proxy (nginx) para não segurar as linhas e mandar em lote.
+        headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
+    )
+
+
+@app.post("/sessoes/{sid}/respostas", status_code=204)
+def responder(sid: str, r: RespostaDaPessoa) -> Response:
+    s = _sessao(sid)
+    try:
+        s.responder(r.pergunta, r.aprovado, r.modo, r.motivo)
+    except LookupError as e:
+        # A pergunta já foi respondida, ou nunca existiu: conflito de
+        # estado, não pedido malformado.
+        raise HTTPException(409, str(e))
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    return Response(status_code=204)
+
+
+@app.post("/sessoes/{sid}/parar", status_code=204)
+def parar(sid: str) -> Response:
+    _sessao(sid).parar()
+    return Response(status_code=204)
+
+
+@app.post("/sessoes/{sid}/anexos", status_code=201)
+def anexar(sid: str, arquivo: UploadFile = File(...)) -> dict:
+    s = _sessao(sid)
+    # Lê no máximo 1 byte além do teto: o bastante pra saber que passou,
+    # sem carregar um arquivo gigante inteiro na memória.
+    limite = config.MAX_ANEXO_MB * 1024 * 1024
+    dados = arquivo.file.read(limite + 1)
+    try:
+        caminho = s.anexar(arquivo.filename or "", dados)
+    except sessao.AnexoRecusado as e:
+        raise HTTPException(e.status, str(e))
+    return {"caminho": caminho}
+
+
+@app.delete("/sessoes/{sid}", status_code=204)
+def encerrar_sessao(sid: str) -> Response:
+    try:
+        sessao.encerrar(sid)
+    except KeyError:
+        raise HTTPException(404, f"Sessão {sid} não existe.")
+    return Response(status_code=204)
+
+
 # --- família 2: chamada direta, sem IA ---------------------------------
 
 @app.get("/ferramentas")
 def ferramentas() -> list[dict]:
     return [
-        {**spec, "escrita": registry.eh_escrita(spec["name"])}
+        {**spec,
+         "efeito": registry.efeito(spec["name"]),
+         "escrita": registry.eh_escrita(spec["name"])}
         for spec in registry.especificacao_para_api()
     ]
 
