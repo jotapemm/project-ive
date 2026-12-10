@@ -91,11 +91,15 @@ vira caminho de arquivo. Tudo que toca disco passa por `caminho_seguro()`:
 bloqueia `../`, caminho absoluto, symlink pra fora e extensão não permitida.
 O agente só enxerga `dados/`.
 
-**3. Sem memória, com log.** O contexto vive dentro de `rodar()` e morre no fim.
-Mesma entrada = mesmo comportamento, sempre. Mas o **sistema** grava tudo em
-SQLite (`logs/ive.sqlite3`): quem rodou, quando, qual ferramenta, qual resultado.
-Isso não é memória da IA, é auditoria — é o que responde
-*"esse boleto foi enviado pra quem?"* daqui a três meses.
+**3. Lembra da conversa, escreve só o que foi aprovado, e grava tudo.** Uma
+tarefa é uma conversa (`loop.Tarefa`): a IVE lembra do que já foi dito e feito
+enquanto ela durar. Antes de escrever, ela propõe um plano; aprovado, o plano
+vira **contrato** — escrita que ele não cobre volta para a pessoa decidir. E o
+**sistema** grava tudo em SQLite (`logs/ive.sqlite3`): quem pediu, qual
+ferramenta, qual resultado, e quem aprovou o quê. É o que responde
+*"esse boleto foi enviado pra quem, e quem deixou?"* daqui a três meses.
+O desenho completo está em
+[`docs/superpowers/specs/2026-12-10-adaptacao-ive-design.md`](docs/superpowers/specs/2026-12-10-adaptacao-ive-design.md).
 
 **4. O cérebro é trocável.** `loop.py` não menciona Claude, Ollama nem HTTP.
 Ele fala com um `Motor` (ver `ive/motores/base.py`). Trocar de motor não muda
