@@ -29,3 +29,7 @@ piper-tts>=1.7.0
 # O modelo treinado nao vai pro git — regenere com:
 #   python -m ive.porteiro.treinar
 scikit-learn>=1.5.0
+
+# Excel ao vivo (ive/tools/excel.py): conversa com o Excel ABERTO pela
+# porta oficial dele (COM). So Windows, e precisa do Excel instalado.
+xlwings>=0.37
