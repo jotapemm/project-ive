@@ -102,7 +102,8 @@ class MotorLocal:
                     # Modelos da família qwen3 vêm com raciocínio LIGADO, e
                     # na CPU é ele que domina o relógio. Ver config.
                     "think": config.PENSAR_LOCAL,
-                    "options": {"num_predict": config.MAX_TOKENS},
+                    "options": {"num_predict": config.MAX_TOKENS,
+                                "num_ctx": config.CONTEXTO_LOCAL},
                 },
             )
             bruta.raise_for_status()
@@ -111,6 +112,11 @@ class MotorLocal:
 
         dados = bruta.json()
         msg = dados.get("message", {}) or {}
+        # Há versões do qwen3 que raciocinam mesmo com think=False, e o
+        # texto vem colado na resposta, fechado por </think>. Sai daqui, e
+        # não só da tela: no histórico ele comeria a janela da conversa.
+        if "</think>" in (msg.get("content") or ""):
+            msg = {**msg, "content": msg["content"].rpartition("</think>")[2].strip()}
 
         r = Resposta(
             bruto=msg,

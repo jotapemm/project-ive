@@ -28,6 +28,12 @@ MODELO_LOCAL = os.getenv("IVE_MODELO_LOCAL", "qwen3:4b")
 # num cardápio de seis, o raciocínio longo não estava pagando o custo.
 PENSAR_LOCAL = os.getenv("IVE_PENSAR_LOCAL", "0").lower() in ("1", "true", "sim")
 
+# A janela do modelo local, em tokens: prompt + cardápio + conversa + o que
+# ele ainda vai escrever. O Ollama abre 4096 se ninguém pedir outra coisa, e
+# só o prompt com o cardápio já ocupa ~2500; o que não cabe é cortado sem
+# aviso. No qwen3:4b cada 4096 a mais custam ~0,6 GB de memória.
+CONTEXTO_LOCAL = int(os.getenv("IVE_CONTEXTO_LOCAL", "8192"))
+
 # ATENÇÃO: este teto cobre o raciocínio interno do modelo MAIS o texto da
 # resposta. Nos modelos atuais o raciocínio é ligado por padrão, então um
 # teto apertado corta a resposta no meio (stop_reason == "max_tokens").
