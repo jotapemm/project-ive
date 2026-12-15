@@ -23,7 +23,15 @@ def _contar(uso, campo: str) -> int:
 class MotorNuvem:
     nome = "anthropic"
 
-    def __init__(self) -> None:
+    def __init__(self, modelo: str | None = None) -> None:
+        # O nome chega de fora, por HTTP, e aqui modelo é preço: só passa o
+        # que o dono configurou. Por isso também não é guardado — a chamada
+        # à API continua lendo do config.
+        if modelo and modelo != config.MODELO:
+            raise ErroDeMotor(
+                f"O modelo '{modelo}' não está liberado na nuvem. Aqui só "
+                f"'{config.MODELO}', que é o definido em IVE_MODELO."
+            )
         if not config.API_KEY:
             raise ErroDeMotor(
                 "ANTHROPIC_API_KEY não encontrada. Copie .env.example para "
