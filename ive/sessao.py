@@ -65,7 +65,7 @@ class _Pergunta:
 
 class Sessao:
     def __init__(self, motor: Optional[str] = None, permitir: Iterable[str] = (),
-                 usuario: str = "local") -> None:
+                 usuario: str = "local", modelo: Optional[str] = None) -> None:
         # uuid4 é aleatório: ninguém adivinha o id da sessão de outra pessoa.
         self.id = uuid.uuid4().hex[:12]
         # Só vale para ação de mundo — a mesma regra de permitir_apenas.
@@ -85,6 +85,7 @@ class Sessao:
         self._tarefa = loop.Tarefa(
             usuario=usuario,
             motor=motor,
+            modelo=modelo,
             portao=self._portao,
             decidir_plano=self._decidir_plano,
             ao_vivo=lambda t: self._emitir({"tipo": "trilha", "texto": t}),
@@ -196,6 +197,12 @@ class Sessao:
         self._emitir({"tipo": "pergunta_respondida", "id": p.id, "aprovado": aprovado})
         self._cond.notify_all()
 
+    def trocar_modo(self, modo: str) -> None:
+        """A pessoa mudou o modo na caixa, com um plano já aprovado ou não."""
+        if modo not in plano.MODOS:
+            raise ValueError(f"Modo inválido. Use um destes: {', '.join(plano.MODOS)}.")
+        self._tarefa.trocar_modo(modo)
+
     def parar(self) -> None:
         """O botão PARAR: freia o loop, o Excel, e nega a pergunta pendente."""
         self._parar.set()
@@ -301,8 +308,9 @@ _SESSOES: dict[str, Sessao] = {}
 _trava = threading.Lock()
 
 
-def criar(motor: Optional[str] = None, permitir: Iterable[str] = ()) -> Sessao:
-    s = Sessao(motor=motor, permitir=permitir)
+def criar(motor: Optional[str] = None, permitir: Iterable[str] = (),
+          modelo: Optional[str] = None) -> Sessao:
+    s = Sessao(motor=motor, permitir=permitir, modelo=modelo)
     with _trava:
         _SESSOES[s.id] = s
     return s
