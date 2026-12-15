@@ -1,5 +1,8 @@
 """Ferramentas de leitura de planilha. Somente leitura."""
 
+from io import StringIO
+from pathlib import Path
+
 import pandas as pd
 
 from ..registry import ferramenta
@@ -8,10 +11,24 @@ from ..seguranca import caminho_seguro
 LIMITE_LINHAS_AMOSTRA = 10
 
 
+def _ler_csv(alvo: Path) -> pd.DataFrame:
+    """
+    CSV não diz como foi escrito, e o do Excel em português foge do padrão:
+    separa com ; (a vírgula é do decimal) e nem sempre vem em UTF-8.
+    """
+    try:
+        texto = alvo.read_text(encoding="utf-8-sig")
+    except UnicodeDecodeError:
+        texto = alvo.read_text(encoding="cp1252")
+    cabecalho = texto.partition("\n")[0]
+    separador = ";" if cabecalho.count(";") > cabecalho.count(",") else ","
+    return pd.read_csv(StringIO(texto), sep=separador, dtype=str, keep_default_na=False)
+
+
 def _carregar(caminho: str) -> pd.DataFrame:
     alvo = caminho_seguro(caminho)
     if alvo.suffix.lower() == ".csv":
-        return pd.read_csv(alvo, dtype=str, keep_default_na=False)
+        return _ler_csv(alvo)
     return pd.read_excel(alvo, dtype=str, keep_default_na=False)
 
 

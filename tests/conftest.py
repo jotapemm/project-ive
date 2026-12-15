@@ -13,6 +13,7 @@ import copy
 import itertools
 from types import SimpleNamespace
 
+import httpx
 import pytest
 
 from ive import motores, registry
@@ -103,8 +104,40 @@ def roteiro(monkeypatch, tmp_path):
 
     def montar(*respostas):
         motor = MotorRoteiro(respostas)
-        monkeypatch.setattr(motores, "escolher", lambda _nome=None: motor)
+
+        def escolher(nome=None, modelo=None):
+            motor.escolhido = (nome, modelo)  # o que chegou da rota até aqui
+            return motor
+
+        monkeypatch.setattr(motores, "escolher", escolher)
         return motor
+
+    return montar
+
+
+@pytest.fixture
+def ollama(monkeypatch, tmp_path):
+    """
+    ollama("qwen3:4b", ...) finge um Ollama com esses modelos baixados;
+    ollama(fora=True), um desligado. Devolve a lista dos pedidos recebidos.
+
+    Troca o transporte do httpx, e não uma função nossa: o código que fala
+    com o Ollama roda inteiro, e nada sai da máquina nem por engano.
+    O log vai para um banco descartável, como no roteiro.
+    """
+    monkeypatch.setattr("ive.config.BANCO", tmp_path / "teste.sqlite3")
+
+    def montar(*nomes, fora=False):
+        pedidos = []
+
+        def atender(_transporte, pedido):
+            pedidos.append(pedido)
+            if fora:
+                raise httpx.ConnectError("conexão recusada")
+            return httpx.Response(200, json={"models": [{"name": n} for n in nomes]})
+
+        monkeypatch.setattr(httpx.HTTPTransport, "handle_request", atender)
+        return pedidos
 
     return montar
 
