@@ -43,10 +43,10 @@ export function Entrada({ aoEntrar }: { aoEntrar: (nome: string) => void }) {
         <div className="entrada-cartao">
           <Marca altura={34} />
 
-          <h1>Entre na IVE</h1>
+          <h1>Entre para começar</h1>
           <p className="entrada-linha">
-            Sua conta guarda seu nome, suas conversas e o que a IVE já
-            aprendeu sobre o seu escritório.
+            É da sua conta que a ive tira o seu nome — ela não vai precisar
+            perguntar.
           </p>
 
           <div className="entrada-contas">
