@@ -1,0 +1,236 @@
+/*
+ * A entrada: card à esquerda, buraco negro à direita.
+ *
+ * Tudo sai dos tokens do estilo.css — --fundo, --texto, --acento e as
+ * misturas. Trocar a cor em Personalizar repinta esta tela junto com o
+ * resto, sem nenhuma cor escrita à mão aqui.
+ */
+
+.entrada {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  background: var(--fundo);
+}
+
+/* --- lado do formulário ---------------------------------------------- */
+
+.entrada-lado {
+  display: grid;
+  place-items: center;
+  padding: 32px 28px;
+  overflow-y: auto;
+}
+
+.entrada-cartao {
+  width: 100%;
+  max-width: 380px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.entrada-cartao .marca {
+  color: var(--texto);
+  margin-bottom: 6px;
+}
+
+.entrada-cartao h1 {
+  margin: 0;
+  font-size: 1.6rem;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+
+.entrada-linha {
+  margin: 0 0 6px;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--apagado);
+}
+
+/* --- botões de conta -------------------------------------------------- */
+
+.entrada-contas {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.conta {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  padding: 11px 14px;
+  border: 1px solid var(--borda);
+  border-radius: 10px;
+  background: var(--item);
+  color: var(--texto);
+  font-size: 13.5px;
+  cursor: pointer;
+  transition: background-color .18s ease, border-color .18s ease;
+}
+
+.conta:hover:not(:disabled) {
+  background: var(--item-quente);
+  border-color: color-mix(in srgb, var(--fundo) 70%, var(--texto));
+}
+
+.conta.forte {
+  background: var(--acento);
+  border-color: var(--acento);
+  color: var(--sobre-acento);
+}
+
+/* Desabilitado é o estado NORMAL destes botões por enquanto. A opacidade
+   fica alta o bastante para o desenho continuar legível — é maquete, não
+   ruína. O `title` conta o porquê. */
+.conta:disabled,
+.entrada-campo input:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+/* --- "ou" com régua dos dois lados ------------------------------------ */
+
+.entrada-ou {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--apagado);
+  font-size: 11px;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  margin: 2px 0;
+}
+
+.entrada-ou::before,
+.entrada-ou::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--borda);
+}
+
+/* --- campo de e-mail -------------------------------------------------- */
+
+.entrada-campo {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.entrada-rotulo {
+  font-size: 11.5px;
+  color: var(--apagado);
+}
+
+.entrada-campo input,
+.entrada-provisorio input {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--borda);
+  border-radius: 10px;
+  background: var(--painel);
+  color: var(--texto);
+  font: inherit;
+  font-size: 13.5px;
+}
+
+.entrada-campo input::placeholder,
+.entrada-provisorio input::placeholder {
+  color: color-mix(in srgb, var(--apagado) 70%, var(--fundo));
+}
+
+.entrada-campo input:focus-visible,
+.entrada-provisorio input:focus-visible,
+.conta:focus-visible,
+.entrada-provisorio button:focus-visible {
+  outline: 2px solid var(--acento);
+  outline-offset: 2px;
+}
+
+/* --- a porta dos fundos ----------------------------------------------- */
+
+/* Separada por régua e com o aviso escrito: ninguém pode confundir isto
+   com uma das opções de conta de cima. */
+.entrada-provisorio {
+  margin-top: 8px;
+  padding-top: 16px;
+  border-top: 1px dashed var(--borda);
+}
+
+.entrada-provisorio p {
+  margin: 0 0 9px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--apagado);
+}
+
+.entrada-provisorio form {
+  display: flex;
+  gap: 8px;
+}
+
+.entrada-provisorio input { flex: 1; }
+
+.entrada-provisorio button {
+  flex: none;
+  padding: 10px 16px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--acento);
+  color: var(--sobre-acento);
+  font: inherit;
+  font-size: 13.5px;
+  cursor: pointer;
+}
+
+.entrada-provisorio button:disabled {
+  opacity: .4;
+  cursor: not-allowed;
+}
+
+.entrada-rodape {
+  margin: 4px 0 0;
+  font-size: 11.5px;
+  color: color-mix(in srgb, var(--apagado) 75%, var(--fundo));
+}
+
+/* --- o céu ------------------------------------------------------------ */
+
+.entrada-ceu {
+  position: relative;
+  overflow: hidden;
+  /* O divider. Uma borda e não um elemento: é só uma linha. */
+  border-left: 1px solid var(--borda);
+  /* Fundo de reserva: se a GPU não der conta, sobra isto e não um buraco. */
+  background:
+    radial-gradient(60% 60% at 50% 45%,
+      color-mix(in srgb, var(--acento) 16%, transparent), transparent 70%),
+    #05050a;
+}
+
+.vazio {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* --- telas estreitas --------------------------------------------------
+ * Abaixo de 900px o céu sai de cena.
+ *
+ * Empilhar não resolveria: o buraco negro custa caro por pixel e, num
+ * celular, gastaria bateria desenhando enfeite embaixo do formulário —
+ * que é a única coisa que a pessoa veio fazer aqui.
+ */
+@media (max-width: 900px) {
+  .entrada { grid-template-columns: 1fr; }
+  .entrada-ceu { display: none; }
+}
