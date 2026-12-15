@@ -120,7 +120,7 @@ vec3 ceu(vec3 d){
 }
 
 float texturaDisco(float a, float r, float t){
-  float ang = a + t * pow(r, -1.5) * 0.9;
+  float ang = a + t * pow(r, -1.5) * 2.0;
   // fino no raio e longo no ângulo: a textura vira risco, e não bolha
   return fbm3(vec3(cos(ang) * 1.3, sin(ang) * 1.3, r * 5.5));
 }
@@ -168,7 +168,7 @@ void main(){
 
   float dist = 24.0 * pow(4.3 / 24.0, uQueda);
   float incl = mix(0.15, 0.07, uQueda);
-  float az = 0.6 + uTempo * 0.012 + uQueda * 1.1;
+  float az = 0.6 + uTempo * 0.022 + uQueda * 1.1;
   vec3 cam = dist * vec3(cos(incl) * sin(az), sin(incl), -cos(incl) * cos(az));
   vec3 fw = normalize(-cam);
   vec3 rt = normalize(cross(vec3(0.0, 1.0, 0.0), fw));
