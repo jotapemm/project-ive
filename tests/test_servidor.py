@@ -8,6 +8,7 @@ buraco que a CLI não tinha? A resposta tem que ser não.
     python -m pytest -q
 """
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 
@@ -73,6 +74,48 @@ def test_jaula_de_caminhos_vale_por_http(cliente, malicioso):
 def test_argumento_invalido_da_400_e_nao_500(cliente):
     r = cliente.post("/ferramentas/ler_planilha", json={"coluna": "E-mail"})
     assert r.status_code == 400
+
+
+# --- arquivo que existe mas não abre -----------------------------------
+# Corrompido, ou .txt renomeado para .xlsx: acontece, e quem mandou precisa
+# saber qual arquivo é e o que fazer.
+
+@pytest.mark.parametrize("ferramenta,caminho", [
+    ("ler_planilha", "quebrada.xlsx"),
+    ("extrair_cnpj_do_pdf", "anexos/abc/quebrada.pdf"),
+])
+def test_arquivo_que_nao_abre_da_422_com_explicacao(cliente, dados_tmp, caplog,
+                                                    ferramenta, caminho):
+    alvo = dados_tmp / caminho
+    alvo.parent.mkdir(parents=True, exist_ok=True)
+    alvo.write_text("isto é só texto", encoding="utf-8")
+
+    r = cliente.post(f"/ferramentas/{ferramenta}", json={"caminho": caminho})
+
+    assert r.status_code == 422
+    detalhe = r.json()["detail"]
+    assert f"'{alvo.name}'" in detalhe and "mande de novo" in detalhe
+    # nem a pasta, nem o erro da biblioteca: isso é do log, não da tela
+    assert "abc" not in detalhe and str(dados_tmp) not in detalhe
+    registro, = [x for x in caplog.records if x.name == "ive.servidor"]
+    assert registro.exc_info and str(registro.exc_info[1]) not in detalhe
+
+
+def test_planilha_que_so_o_excel_abre_ensina_a_saida(cliente, dados_tmp):
+    """O .xls abre no Excel, então "confira se ele abre" deixaria a pessoa em círculo."""
+    (dados_tmp / "antiga.xls").write_bytes(b"\xd0\xcf\x11\xe0 nao importa")
+    r = cliente.post("/ferramentas/ler_planilha", json={"caminho": "antiga.xls"})
+    assert r.status_code == 422 and "salve como .xlsx" in r.json()["detail"]
+
+
+@pytest.mark.parametrize("ferramenta,entrada,mensagem", [
+    ("buscar_musica", {"termo": ""}, "Termo de busca vazio"),
+    ("escrever_celulas", {"caminho": PLANILHA, "celulas": []}, "Nenhuma célula"),
+])
+def test_erro_que_nao_e_de_leitura_nao_culpa_o_arquivo(cliente, ferramenta, entrada, mensagem):
+    """'Mande de novo' depois de uma escrita pela metade seria conselho ruim."""
+    with pytest.raises(Exception, match=mensagem):  # segue como era: 500
+        cliente.post(f"/ferramentas/{ferramenta}", json=entrada)
 
 
 # --- auditoria ---------------------------------------------------------
@@ -228,16 +271,121 @@ def test_motor_invalido_da_503(cliente):
     assert cliente.post("/sessoes", json={"motor": "gpt"}).status_code == 503
 
 
+# --- escolha do modelo ---------------------------------------------------
+
+@pytest.fixture
+def instalacao(monkeypatch):
+    """Uma instalação conhecida: o teste não depende do .env de quem roda."""
+    monkeypatch.setattr("ive.config.MOTOR", "local")
+    monkeypatch.setattr("ive.config.MODELO_LOCAL", "qwen3:4b")
+    monkeypatch.setattr("ive.config.MODELO", "claude-configurado")
+    monkeypatch.setattr("ive.config.API_KEY", "sk-ant-teste-falsa")
+
+
+def _pronto(motor, modelo) -> dict:
+    return {"motor": motor, "modelo": modelo, "pronto": True, "motivo": ""}
+
+
+def test_saude_lista_os_modelos_com_o_padrao_primeiro(cliente, instalacao, ollama):
+    ollama("qwen3:4b-instruct", "Phi4:mini", "qwen3:4b", "gemma3:4b")
+    assert cliente.get("/saude").json()["modelos"] == [
+        _pronto("local", "qwen3:4b"),
+        _pronto("local", "gemma3:4b"),
+        _pronto("local", "Phi4:mini"),
+        _pronto("local", "qwen3:4b-instruct"),
+        _pronto("anthropic", "claude-configurado"),
+    ]
+
+
+def test_saude_nao_oferece_o_padrao_que_nao_esta_baixado(cliente, instalacao, ollama):
+    ollama("qwen3:4b-instruct")
+    locais = [m for m in cliente.get("/saude").json()["modelos"] if m["motor"] == "local"]
+    assert locais == [_pronto("local", "qwen3:4b-instruct")]
+
+
+def test_saude_sem_chave_mostra_a_nuvem_com_o_motivo(cliente, instalacao, ollama, monkeypatch):
+    monkeypatch.setattr("ive.config.API_KEY", "")
+    ollama("qwen3:4b")
+    nuvem = cliente.get("/saude").json()["modelos"][-1]
+    assert nuvem["modelo"] == "claude-configurado" and nuvem["pronto"] is False
+    assert "chave" in nuvem["motivo"]
+
+
+def test_saude_com_ollama_desligado_explica_e_nao_insiste(cliente, instalacao, ollama):
+    pedidos = ollama(fora=True)
+    corpo = cliente.get("/saude").json()
+    local, nuvem = corpo["modelos"]
+    assert local["modelo"] == "qwen3:4b" and local["pronto"] is False
+    assert "Abra o Ollama" in local["motivo"]
+    assert nuvem == _pronto("anthropic", "claude-configurado")
+    # o que já existia continua dizendo a mesma coisa
+    assert corpo["motor_pronto"] is False and "não respondeu" in corpo["motor_motivo"]
+    # O Windows leva segundos para recusar uma porta fechada: perguntar
+    # duas vezes seria esperar duas vezes, com a tela em branco.
+    assert len(pedidos) == 1
+
+
+def test_saude_com_ollama_sem_nenhum_modelo_ainda_mostra_o_local(cliente, instalacao, ollama):
+    """Sem item local na lista, a tela só teria a nuvem para usar: dado de
+    cliente sairia da máquina sem ninguém ter escolhido isso."""
+    ollama()
+    local, nuvem = cliente.get("/saude").json()["modelos"]
+    assert (local["motor"], local["modelo"], local["pronto"]) == ("local", "qwen3:4b", False)
+    assert "Nenhum modelo" in local["motivo"]
+    assert nuvem["motor"] == "anthropic"
+
+
+def test_saude_da_prazo_curto_ao_ollama(cliente, instalacao, ollama):
+    pedidos = ollama(fora=True)
+    cliente.get("/saude")
+    prazo = pedidos[0].extensions["timeout"]
+    assert prazo["connect"] + prazo["read"] <= 2
+
+
+def test_saude_sobrevive_a_outra_coisa_na_porta_do_ollama(cliente, instalacao, monkeypatch):
+    monkeypatch.setattr(httpx.HTTPTransport, "handle_request",
+                        lambda *_: httpx.Response(200, text="<html>oi</html>"))
+    r = cliente.get("/saude")
+    assert r.status_code == 200 and r.json()["modelos"][0]["pronto"] is False
+
+
+ROTAS_COM_MODELO = [("/sessoes", {}), ("/executar", {"texto": "oi"})]
+
+
+@pytest.mark.parametrize("rota,corpo", ROTAS_COM_MODELO)
+def test_modelo_pedido_chega_ao_motor(cliente, roteiro, rota, corpo):
+    motor = roteiro(texto("olá"))
+    r = cliente.post(rota, json={**corpo, "motor": "local", "modelo": "qwen3:4b-instruct"})
+    assert r.is_success
+    assert motor.escolhido == ("local", "qwen3:4b-instruct")
+
+
+@pytest.mark.parametrize("rota,corpo", ROTAS_COM_MODELO)
+def test_sem_modelo_fica_o_padrao(cliente, roteiro, rota, corpo):
+    motor = roteiro(texto("olá"))
+    assert cliente.post(rota, json={**corpo, "modelo": None}).is_success
+    assert motor.escolhido == (None, None)
+
+
+@pytest.mark.parametrize("rota,corpo", ROTAS_COM_MODELO)
+def test_modelo_que_nao_esta_baixado_da_503_com_instrucao(cliente, ollama, rota, corpo):
+    ollama("qwen3:4b")
+    r = cliente.post(rota, json={**corpo, "motor": "local", "modelo": "gemma3:4b"})
+    assert r.status_code == 503
+    assert "ollama pull gemma3:4b" in r.json()["detail"]
+
+
 @pytest.mark.parametrize("metodo,rota", [
     ("post", "/sessoes/naoexiste/mensagens"),
     ("get", "/sessoes/naoexiste/eventos"),
     ("post", "/sessoes/naoexiste/respostas"),
     ("post", "/sessoes/naoexiste/parar"),
+    ("put", "/sessoes/naoexiste/modo"),
     ("delete", "/sessoes/naoexiste"),
 ])
 def test_sessao_inexistente_da_404(cliente, metodo, rota):
-    corpo = {"texto": "oi", "pergunta": 1, "aprovado": True}
-    kwargs = {"json": corpo} if metodo == "post" else {}
+    corpo = {"texto": "oi", "pergunta": 1, "aprovado": True, "modo": "automatico"}
+    kwargs = {"json": corpo} if metodo in ("post", "put") else {}
     assert getattr(cliente, metodo)(rota, **kwargs).status_code == 404
 
 
@@ -325,3 +473,11 @@ def test_delete_encerra_e_some(cliente, roteiro):
     sid = cliente.post("/sessoes", json={}).json()["id"]
     assert cliente.delete(f"/sessoes/{sid}").status_code == 204
     assert cliente.post(f"/sessoes/{sid}/parar").status_code == 404
+
+
+def test_trocar_modo_por_http(cliente, roteiro):
+    roteiro()
+    sid = cliente.post("/sessoes", json={}).json()["id"]
+    assert cliente.put(f"/sessoes/{sid}/modo", json={"modo": "passo_a_passo"}).status_code == 204
+    assert cliente.put(f"/sessoes/{sid}/modo", json={"modo": "tudo"}).status_code == 400
+    cliente.delete(f"/sessoes/{sid}")
