@@ -5,6 +5,8 @@ nem o Ollama. Testam a costura, que é onde os erros de verdade moram.
     python -m pytest -q
 """
 
+from types import SimpleNamespace
+
 import pytest
 
 from ive import motores, registry
@@ -32,6 +34,48 @@ def test_ollama_fora_do_ar_falha_cedo(monkeypatch):
     with pytest.raises(ErroDeMotor) as e:
         motores.escolher("local")
     assert "Ollama" in str(e.value)
+
+
+# --- escolha do modelo -------------------------------------------------
+
+def test_modelo_local_pedido_e_o_que_roda(monkeypatch, ollama):
+    monkeypatch.setattr("ive.config.MODELO_LOCAL", "qwen3:4b")
+    ollama("qwen3:4b", "qwen3:4b-instruct")
+    motor = motores.escolher("local", "qwen3:4b-instruct")
+    # a descrição é o que vai para o log: tem que ser o modelo usado
+    assert motor.descricao == "local · qwen3:4b-instruct"
+
+
+def test_modelo_local_pedido_tem_que_ser_o_nome_exato(monkeypatch, ollama):
+    """Ter o irmão de mesma família não serve: o Ollama daria 404 no meio da tarefa."""
+    monkeypatch.setattr("ive.config.MODELO_LOCAL", "qwen3:4b")
+    ollama("qwen3:4b")
+    with pytest.raises(ErroDeMotor) as e:
+        motores.escolher("local", "qwen3:4b-instruct")
+    assert "ollama pull qwen3:4b-instruct" in str(e.value)
+
+
+def test_modelo_padrao_continua_aceitando_a_mesma_familia(monkeypatch, ollama):
+    """Há quem tenha só o '-instruct' baixado e o padrão no .env. Não quebra."""
+    monkeypatch.setattr("ive.config.MODELO_LOCAL", "qwen3:4b")
+    ollama("qwen3:4b-instruct")
+    assert motores.escolher("local").descricao == "local · qwen3:4b"
+
+
+def test_nuvem_recusa_modelo_que_nao_e_o_configurado(monkeypatch):
+    """O nome vem do navegador. Outro modelo é outro preço, na conta do dono."""
+    monkeypatch.setattr("ive.config.API_KEY", "sk-ant-teste-falsa")
+    monkeypatch.setattr("ive.config.MODELO", "claude-configurado")
+    with pytest.raises(ErroDeMotor) as e:
+        motores.escolher("anthropic", "claude-mais-caro")
+    assert "claude-mais-caro" in str(e.value) and "claude-configurado" in str(e.value)
+
+
+def test_nuvem_aceita_o_modelo_configurado_pelo_nome(monkeypatch):
+    monkeypatch.setattr("ive.config.API_KEY", "sk-ant-teste-falsa")
+    monkeypatch.setattr("ive.config.MODELO", "claude-configurado")
+    motor = motores.escolher("anthropic", "claude-configurado")
+    assert motor.descricao == "anthropic · claude-configurado"
 
 
 # --- tradução do cardápio ----------------------------------------------
@@ -103,6 +147,50 @@ def test_anotar_pedido_depois_da_resposta_abre_turno_novo(monkeypatch):
                  {"role": "assistant", "content": [{"type": "text", "text": "olá"}]}]
     MotorNuvem().anotar_pedido(historico, "tudo bem?")
     assert historico[-1] == {"role": "user", "content": "tudo bem?"}
+
+
+# --- motor local: a ida ao Ollama ------------------------------------------
+
+class _HttpFalso:
+    """Faz o papel do Ollama: guarda o que recebeu, devolve a mensagem dada."""
+
+    def __init__(self, mensagem: dict):
+        self._mensagem = mensagem
+        self.corpo: dict = {}
+
+    def post(self, url, json):
+        self.corpo = json
+        return SimpleNamespace(raise_for_status=lambda: None,
+                               json=lambda: {"message": self._mensagem})
+
+
+def _motor_local(mensagem: dict) -> MotorLocal:
+    motor = MotorLocal.__new__(MotorLocal)  # pula o __init__, que fala com o Ollama
+    motor._url, motor._modelo = "http://falso", "qwen3:4b"
+    motor._http = _HttpFalso(mensagem)
+    return motor
+
+
+def test_raciocinio_do_modelo_local_nao_vaza():
+    # Medido em 15/12/2026: com think=False o qwen3:4b raciocina assim mesmo,
+    # e o texto vem junto da resposta, terminado por </think> sem abertura.
+    motor = _motor_local({"role": "assistant",
+                          "content": "Okay, the user said oi...\n</think>\n\nOlá! Como posso ajudar?"})
+    historico = motor.abrir("oi")
+    r = motor.conversar(historico, [])
+    assert r.texto == "Olá! Como posso ajudar?"
+    # no histórico também não: ele comeria a janela dos próximos turnos
+    motor.anotar_resposta(historico, r)
+    assert historico[-1]["content"] == "Olá! Como posso ajudar?"
+
+
+def test_motor_local_pede_janela_maior_que_o_padrao(monkeypatch):
+    # O Ollama abre 4096 por padrão, e só o prompt com o cardápio já passa
+    # de 2500: o resto da conversa seria cortado sem aviso nenhum.
+    monkeypatch.setattr("ive.config.CONTEXTO_LOCAL", 8192, raising=False)
+    motor = _motor_local({"role": "assistant", "content": "ok"})
+    motor.conversar(motor.abrir("oi"), [])
+    assert motor._http.corpo["options"]["num_ctx"] == 8192
 
 
 def test_motor_local_anota_pedido_como_mensagem_nova():

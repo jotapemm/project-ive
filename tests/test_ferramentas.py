@@ -67,6 +67,22 @@ def test_filtrar_planilha():
     assert r["encontradas"] == 2  # Alfa Comercio Ltda, Zeta Alimentos Ltda
 
 
+@pytest.mark.parametrize("codificacao", ["cp1252", "utf-8", "utf-8-sig"])
+def test_csv_do_excel_brasileiro(dados_tmp, codificacao):
+    """Aqui o Excel separa com ; e guarda a vírgula para o decimal. Lido com
+    vírgula, "Padaria;10,50" virava só "50", sem erro nenhum."""
+    (dados_tmp / "caixa.csv").write_text("Cliente;Preço\nPadaria São João;10,50\n",
+                                         encoding=codificacao)
+    r = planilha.ler_planilha("caixa.csv")
+    assert r["colunas"] == ["Cliente", "Preço"]
+    assert r["amostra"] == [{"Cliente": "Padaria São João", "Preço": "10,50"}]
+
+
+def test_csv_separado_por_virgula_continua_igual(dados_tmp):
+    (dados_tmp / "a.csv").write_text('Cliente,Obs\n"Silva, Ana",a;b\n', encoding="utf-8")
+    assert planilha.ler_planilha("a.csv")["amostra"] == [{"Cliente": "Silva, Ana", "Obs": "a;b"}]
+
+
 def test_listar_arquivos_enxerga_a_planilha():
     nomes = [a["nome"] for a in arquivos.listar_arquivos()["arquivos"]]
     assert PLANILHA in nomes

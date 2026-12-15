@@ -26,37 +26,53 @@ from .. import config
 from .base import Chamada, ErroDeMotor, Resposta
 
 
+def instalados(prazo: float = 5.0) -> list[str]:
+    """Os modelos baixados no Ollama, pelo nome. ErroDeMotor se ele não responde."""
+    url = config.OLLAMA_URL.rstrip("/")
+    try:
+        r = httpx.get(f"{url}/api/tags", timeout=prazo)
+        r.raise_for_status()
+        # Ler a resposta também fica aqui dentro: outro programa naquela
+        # porta responde 200 com qualquer coisa.
+        return [m["name"] for m in r.json().get("models") or []]
+    except Exception:
+        raise ErroDeMotor(
+            f"Ollama não respondeu em {url}. Abra o app do Ollama "
+            "(ou rode 'ollama serve') e tente de novo."
+        )
+
+
 class MotorLocal:
     nome = "local"
 
-    def __init__(self) -> None:
+    def __init__(self, modelo: str | None = None) -> None:
         self._url = config.OLLAMA_URL.rstrip("/")
-        self._modelo = config.MODELO_LOCAL
+        self._modelo = modelo or config.MODELO_LOCAL
         # Timeout generoso: numa CPU sem GPU uma resposta demora mesmo.
         self._http = httpx.Client(timeout=httpx.Timeout(600.0, connect=5.0))
-        self._conferir()
+        self._conferir(exato=bool(modelo))
 
     @property
     def descricao(self) -> str:
         return f"local · {self._modelo}"
 
-    def _conferir(self) -> None:
+    def _conferir(self, exato: bool) -> None:
         """Falha cedo e com instrução, em vez de estourar no meio da tarefa."""
-        try:
-            r = self._http.get(f"{self._url}/api/tags", timeout=5.0)
-            r.raise_for_status()
-        except Exception:
-            raise ErroDeMotor(
-                f"Ollama não respondeu em {self._url}. Abra o app do Ollama "
-                "(ou rode 'ollama serve') e tente de novo."
-            )
-        instalados = [m["name"] for m in r.json().get("models", [])]
-        # 'qwen3:4b' e 'qwen3:4b-instruct' contam como o mesmo pedido.
-        if not any(m.split(":")[0] == self._modelo.split(":")[0] for m in instalados):
+        baixados = instalados()
+        if exato:
+            # Escolhido na tela: ou é este, ou é erro. Aceitar o irmão de
+            # família só adiaria o 404 do Ollama para o meio da tarefa.
+            tem = self._modelo in baixados
+        else:
+            # No padrão do config, 'qwen3:4b' e 'qwen3:4b-instruct' contam
+            # como o mesmo pedido.
+            familia = self._modelo.split(":")[0]
+            tem = any(m.split(":")[0] == familia for m in baixados)
+        if not tem:
             raise ErroDeMotor(
                 f"Modelo '{self._modelo}' não está baixado. "
                 f"Rode: ollama pull {self._modelo}\n"
-                f"Instalados: {instalados or 'nenhum'}"
+                f"Instalados: {baixados or 'nenhum'}"
             )
 
     def abrir(self, pedido: str) -> list:
@@ -102,7 +118,8 @@ class MotorLocal:
                     # Modelos da família qwen3 vêm com raciocínio LIGADO, e
                     # na CPU é ele que domina o relógio. Ver config.
                     "think": config.PENSAR_LOCAL,
-                    "options": {"num_predict": config.MAX_TOKENS},
+                    "options": {"num_predict": config.MAX_TOKENS,
+                                "num_ctx": config.CONTEXTO_LOCAL},
                 },
             )
             bruta.raise_for_status()
@@ -111,6 +128,11 @@ class MotorLocal:
 
         dados = bruta.json()
         msg = dados.get("message", {}) or {}
+        # Há versões do qwen3 que raciocinam mesmo com think=False, e o
+        # texto vem colado na resposta, fechado por </think>. Sai daqui, e
+        # não só da tela: no histórico ele comeria a janela da conversa.
+        if "</think>" in (msg.get("content") or ""):
+            msg = {**msg, "content": msg["content"].rpartition("</think>")[2].strip()}
 
         r = Resposta(
             bruto=msg,

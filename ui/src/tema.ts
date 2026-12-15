@@ -49,12 +49,22 @@ export function textoPara(fundo: string): string {
   return luminancia(fundo) > VIRADA ? "#15151c" : "#f2f2f7";
 }
 
+/**
+ * O texto em cima da cor de destaque (Enviar, Aprovar). É o contrário do
+ * texto da página: o --acento puxa para o --texto, então é claro onde o
+ * texto é claro. Usar o próprio fundo falharia num fundo médio, como cinza.
+ */
+export function sobreAcento(fundo: string): string {
+  return luminancia(fundo) > VIRADA ? "#f2f2f7" : "#15151c";
+}
+
 export function aplicar(fundo: string): void {
   const raiz = document.documentElement;
   const claro = luminancia(fundo) > VIRADA;
 
   raiz.style.setProperty("--fundo", fundo);
   raiz.style.setProperty("--texto", textoPara(fundo));
+  raiz.style.setProperty("--sobre-acento", sobreAcento(fundo));
 
   /*
    * As proporções de mistura precisam ser DIFERENTES nos dois lados.

@@ -23,9 +23,11 @@ autenticação, e os dados são de cliente real.
 """
 
 import json
+import logging
 import os
 import tempfile
 from contextlib import asynccontextmanager
+from pathlib import PureWindowsPath
 from typing import Any, Iterator, Optional
 
 from fastapi import FastAPI, File, Header, HTTPException, UploadFile
@@ -35,9 +37,11 @@ from pydantic import BaseModel
 
 from . import aprovacao, config, fala, logdb, motores, registry, sessao, voz
 from .loop import rodar
-from .motores import ErroDeMotor
+from .motores import ErroDeMotor, local
 from .seguranca import CaminhoRecusado
 from . import tools  # noqa: F401  (import registra as ferramentas)
+
+_log = logging.getLogger(__name__)
 
 
 @asynccontextmanager
@@ -64,6 +68,8 @@ class Pedido(BaseModel):
     # Sobrescreve IVE_MOTOR nesta execução — deixa a tela comparar os dois
     # cérebros no mesmo pedido, sem reiniciar nada.
     motor: Optional[str] = None
+    # Qual modelo desse motor, pelo nome que veio em /saude. None = o padrão.
+    modelo: Optional[str] = None
     # Ações de MUNDO autorizadas para este pedido, por nome.
     #
     # O /executar é um turno só, sem ninguém para perguntar no meio — então
@@ -82,8 +88,16 @@ def saude() -> dict:
     sem chave, ou Ollama fora do ar. Melhor a tela avisar antes do que o
     usuário descobrir clicando.
     """
+    # Prazo curto: é esta rota que abre a tela, e ela não espera o Ollama.
+    try:
+        baixados, sem_ollama = local.instalados(prazo=1.0), None
+    except ErroDeMotor as e:
+        baixados, sem_ollama = None, e
+
     pronto, motivo = True, ""
     try:
+        if sem_ollama and config.MOTOR == "local":
+            raise sem_ollama  # já se sabe: perguntar de novo só faria esperar
         cerebro = motores.escolher()
         descricao = cerebro.descricao
     except ErroDeMotor as e:
@@ -96,6 +110,7 @@ def saude() -> dict:
         "motor_pronto": pronto,
         "motor_motivo": motivo,
         "motores": list(motores.MOTORES),
+        "modelos": motores.modelos(baixados),
         "modelo": config.MODELO,
         "modelo_local": config.MODELO_LOCAL,
         "tem_chave": bool(config.API_KEY),
@@ -129,7 +144,7 @@ def executar(p: Pedido) -> dict:
     trilha: list[str] = []
     try:
         resultado = rodar(p.texto, usuario=p.usuario,
-                          ao_vivo=trilha.append, motor=p.motor,
+                          ao_vivo=trilha.append, motor=p.motor, modelo=p.modelo,
                           portao=aprovacao.permitir_apenas(p.permitir))
     except ErroDeMotor as e:
         # Motor indisponível: sem chave, ou Ollama fora do ar.
@@ -146,6 +161,7 @@ def executar(p: Pedido) -> dict:
 
 class NovaSessao(BaseModel):
     motor: Optional[str] = None
+    modelo: Optional[str] = None
     # Ações de MUNDO liberadas na interface (ex.: tocar música). Rascunho
     # nunca entra aqui: escrita com plano é decidida olhando o plano.
     permitir: list[str] = []
@@ -162,6 +178,10 @@ class RespostaDaPessoa(BaseModel):
     motivo: str = ""
 
 
+class NovoModo(BaseModel):
+    modo: str
+
+
 def _sessao(sid: str) -> sessao.Sessao:
     try:
         return sessao.obter(sid)
@@ -172,7 +192,7 @@ def _sessao(sid: str) -> sessao.Sessao:
 @app.post("/sessoes", status_code=201)
 def criar_sessao(p: NovaSessao) -> dict:
     try:
-        s = sessao.criar(motor=p.motor, permitir=p.permitir)
+        s = sessao.criar(motor=p.motor, permitir=p.permitir, modelo=p.modelo)
     except ErroDeMotor as e:
         raise HTTPException(503, str(e))
     return {"id": s.id}
@@ -250,6 +270,16 @@ def responder(sid: str, r: RespostaDaPessoa) -> Response:
     return Response(status_code=204)
 
 
+@app.put("/sessoes/{sid}/modo", status_code=204)
+def trocar_modo(sid: str, novo: NovoModo) -> Response:
+    s = _sessao(sid)
+    try:
+        s.trocar_modo(novo.modo)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    return Response(status_code=204)
+
+
 @app.post("/sessoes/{sid}/parar", status_code=204)
 def parar(sid: str) -> Response:
     _sessao(sid).parar()
@@ -318,6 +348,19 @@ def chamar_ferramenta(nome: str, entrada: dict[str, Any]) -> Any:
         raise HTTPException(403, str(e))
     except TypeError as e:  # argumento faltando ou a mais
         raise HTTPException(400, f"Argumentos inválidos: {e}")
+    except Exception:
+        # Arquivo corrompido, ou .txt renomeado: cada biblioteca reclama com
+        # um erro diferente, então não há lista de tipos que feche a conta.
+        # Só vale para LEITURA de arquivo: numa escrita que parou no meio,
+        # "mande de novo" seria conselho ruim.
+        if registry.eh_escrita(nome) or "caminho" not in entrada:
+            raise
+        arquivo = PureWindowsPath(entrada["caminho"]).name
+        _log.exception("%s não conseguiu ler '%s'", nome, arquivo)
+        saida = ("Confira se ele abre no leitor de PDF e mande de novo."
+                 if arquivo.lower().endswith(".pdf") else
+                 "Se ele abre no Excel, salve como .xlsx e mande de novo.")
+        raise HTTPException(422, f"Não consegui ler '{arquivo}'. {saida}")
 
 
 class Fala(BaseModel):
