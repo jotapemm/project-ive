@@ -115,6 +115,28 @@ def test_passo_a_passo_pergunta_uma_vez_por_passo(roteiro, rascunho_falso):
     assert len(rascunho_falso.chamadas) == 2
 
 
+def test_trocar_o_modo_vale_para_o_plano_em_andamento(roteiro, rascunho_falso):
+    """Quem se assusta e troca para passo a passo espera ser perguntado JÁ."""
+    roteiro(chamadas(("propor_plano", PLANO_F)), chamadas(ESCRITA_F2), texto("feito"),
+            chamadas(ESCRITA_F3), texto("feito"))
+    portao, vistos = espiao(True)
+    t = loop.Tarefa(portao=portao, decidir_plano=decidir(True, "automatico"))
+    t.turno("marca F2")
+    assert vistos == []
+    t.trocar_modo("passo_a_passo")
+    t.turno("marca F3")
+    assert [p.tipo for p in vistos] == ["passo"]
+
+
+def test_trocar_o_modo_sem_plano_nao_libera_nada(roteiro, rascunho_falso):
+    roteiro(chamadas(ESCRITA_F2), texto("parei"))
+    portao, vistos = espiao(False)
+    t = loop.Tarefa(portao=portao, decidir_plano=decidir(True, "automatico"))
+    t.trocar_modo("automatico")
+    t.turno("marca")
+    assert [p.tipo for p in vistos] == ["fora_do_plano"] and rascunho_falso.chamadas == []
+
+
 def test_plano_e_escrita_no_mesmo_lote(roteiro, rascunho_falso):
     """A escrita que vem no MESMO lote do plano é julgada pelo plano recém-aprovado."""
     roteiro(chamadas(("propor_plano", PLANO_F), ESCRITA_F2), texto("feito"))
