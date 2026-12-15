@@ -1041,14 +1041,6 @@ button:disabled {
   color: var(--fraco);
 }
 
-/* O enviar que virou freio. */
-.enviar.parar {
-  background: var(--erro);
-  color: #fff;
-  border-color: transparent;
-  font-size: 10px;
-}
-
 /* --- caixa de entrada ------------------------------------------------ */
 
 .caixa {
@@ -1127,6 +1119,14 @@ button:disabled {
   background: var(--acento);
   color: #14121f;
   border-color: transparent;
+}
+
+/* O enviar que virou freio. Tem que vir DEPOIS da regra de cima: as duas
+   têm o mesmo peso, e em empate o CSS fica com a última. */
+.enviar.parar {
+  background: var(--erro);
+  color: #fff;
+  font-size: 10px;
 }
 
 .voz:disabled,
