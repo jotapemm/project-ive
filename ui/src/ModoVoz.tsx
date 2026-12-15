@@ -19,11 +19,11 @@ import { useGravacao } from "./microfone";
 type Fase = "abrindo" | "ocioso" | "gravando" | "transcrevendo" | "pensando" | "falando";
 
 export function ModoVoz({
-  motor,
+  modelo,
   aoFalar,
   aoSair,
 }: {
-  motor: string;
+  modelo: api.Modelo | null;
   aoFalar: (texto: string) => Promise<void>;
   aoSair: () => void;
 }) {
@@ -39,7 +39,7 @@ export function ModoVoz({
       setResposta("");
       setFase("pensando");
       try {
-        const r = await api.executar(texto, motor || undefined);
+        const r = await api.executar(texto, modelo);
         setResposta(r.resposta);
         setFase("falando");
         await aoFalar(r.resposta);
