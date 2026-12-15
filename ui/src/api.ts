@@ -19,6 +19,14 @@ export type VozDoServidor = {
   rapida: boolean;   // false = varios segundos por frase
 };
 
+/** Um modelo que a pessoa pode escolher. `motivo` só vem quando não está pronto. */
+export type Modelo = {
+  motor: "local" | "anthropic";
+  modelo: string;
+  pronto: boolean;
+  motivo: string;
+};
+
 export type Saude = {
   ok: boolean;
   motor: string;
@@ -26,6 +34,7 @@ export type Saude = {
   motor_pronto: boolean;
   motor_motivo: string;
   motores: string[];
+  modelos: Modelo[];
   modelo: string;
   modelo_local: string;
   tem_chave: boolean;
@@ -127,13 +136,14 @@ export const historico = () => pedir<Execucao[]>("/historico");
  */
 const ESCRITAS_LIBERADAS = ["tocar_musica"];
 
-/** Passa pelo modelo. Custa tokens e demora. `motor` sobrescreve o padrão. */
-export const executar = (texto: string, motor?: string) =>
+/** Passa pelo modelo. Custa tokens e demora. `modelo` sobrescreve o padrão. */
+export const executar = (texto: string, modelo?: Modelo | null) =>
   pedir<Resultado>("/executar", {
     method: "POST",
     body: JSON.stringify({
       texto,
-      motor: motor ?? null,
+      motor: modelo?.motor ?? null,
+      modelo: modelo?.modelo ?? null,
       permitir: ESCRITAS_LIBERADAS,
     }),
   });
@@ -240,10 +250,14 @@ export type Evento = { n: number } & (
   | { tipo: "erro"; texto: string }
 );
 
-export const criarSessao = (motor?: string) =>
+export const criarSessao = (modelo?: Modelo | null) =>
   pedir<{ id: string }>("/sessoes", {
     method: "POST",
-    body: JSON.stringify({ motor: motor ?? null, permitir: ESCRITAS_LIBERADAS }),
+    body: JSON.stringify({
+      motor: modelo?.motor ?? null,
+      modelo: modelo?.modelo ?? null,
+      permitir: ESCRITAS_LIBERADAS,
+    }),
   });
 
 /** Volta na hora (202). O que a IVE faz chega pelo ouvirSessao. */
@@ -294,6 +308,10 @@ export async function anexar(id: string, arquivo: File): Promise<{ caminho: stri
   }
   return corpo as { caminho: string };
 }
+
+/** Muda o modo do plano que já foi aprovado nesta conversa, se houver um. */
+export const trocarModo = (id: string, modo: Modo) =>
+  pedir<void>(`/sessoes/${id}/modo`, { method: "PUT", body: JSON.stringify({ modo }) });
 
 export const pararSessao = (id: string) =>
   pedir<void>(`/sessoes/${id}/parar`, { method: "POST" });

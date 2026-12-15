@@ -1,0 +1,257 @@
+/* A caixa de entrada, os dois menus dela, a lista de comandos e o
+   resultado dos comandos. As cores saem todas das variáveis do estilo.css. */
+
+.caixa {
+  position: relative;
+  width: 100%;
+  background: var(--item);
+  border: 1px solid var(--borda);
+  border-radius: 14px;
+  padding: 13px 10px 8px;
+  transition: border-color .2s ease;
+}
+
+.caixa:focus-within {
+  border-color: color-mix(in srgb, var(--acento) 55%, var(--borda));
+}
+
+.caixa textarea {
+  display: block;
+  width: 100%;
+  padding: 0 6px;
+  background: transparent;
+  border: 0;
+  color: var(--texto);
+  caret-color: var(--acento);
+  font-size: 14px;
+  line-height: 1.5;
+  resize: none;
+  /* Cresce com o texto. Onde o navegador não souber, rola por dentro. */
+  field-sizing: content;
+  min-height: 24px;
+  max-height: 200px;
+  outline: none;
+}
+
+.caixa textarea::placeholder { color: var(--apagado); opacity: 1; }
+
+/* Fica sempre na página, mesmo vazio: o leitor de tela só anuncia mudança
+   num aviso que já existia. */
+.recado {
+  margin: 8px 6px 0;
+  font-size: 12px;
+  color: var(--fraco);
+}
+
+.recado:empty { margin: 0; }
+
+/* --- arquivos que vão junto da próxima mensagem ---------------------- */
+
+.anexos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 6px 10px;
+  max-height: 82px;
+  overflow-y: auto;
+}
+
+.anexo {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11.5px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--borda);
+  background: var(--painel);
+  color: var(--fraco);
+}
+
+/* --- a fileira de baixo ---------------------------------------------- */
+
+.pe {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.controles,
+.com-menu {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.pe button {
+  border: 0;
+  background: transparent;
+  color: var(--fraco);
+  border-radius: 8px;
+  transition: background-color .16s ease, color .16s ease;
+}
+
+.pe button:hover:not(:disabled) { background: var(--item-quente); color: var(--texto); }
+.pe button:disabled { opacity: .45; }
+.pe button:focus-visible,
+.apresentar button:focus-visible,
+.direto .rolavel:focus-visible { outline: 2px solid var(--acento); outline-offset: 1px; }
+
+.botao {
+  width: 30px;
+  height: 30px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  padding: 0;
+}
+
+/* O + dá mais de meia volta e para em ×: o mesmo traço abre e fecha. */
+.mais svg { transition: transform .45s cubic-bezier(.22, 1, .36, 1); }
+.mais.aberto svg { transform: rotate(225deg); }
+.mais.aberto { color: var(--texto); }
+
+.modo,
+.modelo {
+  height: 30px;
+  padding: 0 8px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.modelo {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.modelo span { overflow: hidden; text-overflow: ellipsis; }
+.modelo svg { width: 14px; height: 14px; flex: none; }
+
+.pe .enviar:not(:disabled),
+.pe .enviar:hover:not(:disabled) { background: var(--acento); color: var(--sobre-acento); }
+.pe .enviar:hover:not(:disabled) { filter: brightness(1.08); }
+
+.pe .enviar.parar,
+.pe .enviar.parar:hover:not(:disabled) { background: var(--erro); color: #fff; }
+.quadrado { width: 10px; height: 10px; border-radius: 2px; background: currentColor; }
+
+/* --- menus e lista de comandos --------------------------------------- */
+
+.menu,
+.comandos {
+  position: absolute;
+  z-index: 5;
+  max-height: min(380px, 46vh);
+  overflow-y: auto;
+  padding: 5px;
+  background: var(--item);
+  border: 1px solid var(--item-quente);
+  border-radius: 12px;
+  box-shadow: 0 14px 34px -10px rgb(0 0 0 / .5);
+  animation: ive-menu .22s cubic-bezier(.22, 1, .36, 1) backwards;
+}
+
+.menu { bottom: calc(100% + 8px); width: 290px; max-width: calc(100vw - 48px); }
+.menu.esquerda { left: 0; }
+.menu.direita { right: 0; }
+.comandos { bottom: calc(100% + 8px); left: 0; right: 0; }
+
+@keyframes ive-menu {
+  from { opacity: 0; transform: translateY(6px); }
+}
+
+.pe .menu button {
+  width: 100%;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 8px 9px;
+  color: var(--texto);
+  font-size: 13px;
+  line-height: 1.35;
+  text-align: left;
+}
+
+.pe .menu button:focus-visible { background: var(--item-quente); outline-offset: -2px; }
+.menu svg { flex: none; margin-top: 1px; color: var(--fraco); }
+.menu span { min-width: 0; overflow-wrap: anywhere; }
+.menu small { display: block; margin-top: 2px; font-size: 11.5px; color: var(--fraco); }
+
+.menu .grupo { margin-top: 5px; padding-top: 5px; border-top: 1px solid var(--item-quente); }
+
+.menu .certo { color: var(--acento); visibility: hidden; }
+.menu [aria-checked="true"] .certo { visibility: visible; }
+
+.comandos [role="option"] {
+  display: flex;
+  gap: 14px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.comandos [aria-selected="true"] { background: var(--item-quente); }
+.comandos b { font-weight: 600; min-width: 78px; overflow-wrap: anywhere; }
+.comandos span { color: var(--fraco); }
+.comandos p { margin: 0; padding: 8px 10px; font-size: 13px; color: var(--fraco); }
+
+/* --- resultado dos comandos ------------------------------------------ */
+
+.direto p { margin: 0 0 6px; }
+
+.direto .arquivos { list-style: none; margin: 0; padding: 0; }
+
+.direto .arquivos li {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--borda);
+  overflow-wrap: anywhere;
+}
+
+.direto .arquivos li span:last-child {
+  flex: none;
+  color: var(--fraco);
+  font-variant-numeric: tabular-nums;
+}
+
+.direto .rolavel {
+  overflow-x: auto;
+  border: 1px solid var(--borda);
+  border-radius: 10px;
+}
+
+.direto table {
+  border-collapse: collapse;
+  min-width: 100%;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.direto th,
+.direto td {
+  padding: 6px 12px;
+  text-align: left;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--borda);
+}
+
+.direto tr:last-child td { border-bottom: 0; }
+.direto th { background: var(--painel); font-weight: 600; }
+.direto .cnpj { font-size: 16px; font-variant-numeric: tabular-nums; }
+
+@media (prefers-reduced-motion: reduce) {
+  .menu,
+  .comandos { animation: none; }
+  .mais svg { transition: none; }
+}

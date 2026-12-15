@@ -1,0 +1,21 @@
+/*
+ * O canvas cobre a janela e não recebe clique nenhum. Como ele é `fixed`, o
+ * conteúdo precisa de `position: relative; z-index: 1` para ficar na frente:
+ * sem posição, o texto é pintado ANTES do canvas e as letras caem por cima.
+ */
+.ondas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  pointer-events: none;
+  /* O mesmo .6s do SUMICO, no Ondas.tsx. */
+  transition: opacity .6s ease, visibility .6s;
+}
+
+/* O mar.ts procura esta classe para saber que está sumindo. */
+.ondas-some {
+  opacity: 0;
+  visibility: hidden;
+}

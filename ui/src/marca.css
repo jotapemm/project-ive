@@ -1,0 +1,23 @@
+/* A marca "ive". O desenho mora no Marca.tsx; aqui só a cor e o pulso. */
+
+.marca {
+  display: block;
+  width: auto;
+  fill: currentColor;
+  color: var(--texto);
+}
+
+/* O pingo respira devagar: diz "estou aqui" sem pedir atenção. Ele nunca
+   some, porque é ele que faz o risco ser lido como "i". */
+.marca .pingo-vivo {
+  fill: var(--acento);
+  animation: ive-pingo 3.2s ease-in-out infinite;
+}
+
+@keyframes ive-pingo {
+  50% { opacity: .45; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .marca .pingo-vivo { animation: none; }
+}

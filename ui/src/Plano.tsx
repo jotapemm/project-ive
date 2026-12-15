@@ -2,9 +2,9 @@
  * O plano e as perguntas da IVE, na conversa.
  *
  * Antes de escrever, a IVE mostra o que entendeu e o que vai fazer. A
- * pessoa aprova (acompanhando tudo, ou passo a passo) ou recusa dizendo
- * por quê. Depois de respondido, o cartão fica no histórico só para
- * leitura, com a decisão escrita embaixo.
+ * pessoa aprova, no modo escolhido na caixa, ou recusa dizendo por quê.
+ * Depois de respondido, o cartão fica no histórico só para leitura, com a
+ * decisão escrita embaixo.
  *
  * Os botões somem no primeiro clique: aprovar duas vezes seria pedir duas
  * vezes a mesma coisa ao servidor, e a segunda volta como erro. Se a
@@ -22,6 +22,22 @@ export type AoResponder = (
   motivo?: string,
 ) => Promise<boolean>;
 
+/*
+ * Os dois jeitos de aprovar um plano. Não existe um terceiro que aprove
+ * sozinho, e é de propósito: já vimos um modelo tentar marcar como conferido
+ * um cliente sem e-mail, e quem segurou foi uma pessoa lendo o plano.
+ */
+export const MODOS: Record<api.Modo, { nome: string; ajuda: string }> = {
+  automatico: {
+    nome: "Acompanhar",
+    ajuda: "Você aprova o plano, e a IVE segue. Se sair dele, ela para e pergunta.",
+  },
+  passo_a_passo: {
+    nome: "Passo a passo",
+    ajuda: "Você aprova o plano e dá mais um sim em cada passo.",
+  },
+};
+
 const CATEGORIA: Record<api.Limite["categoria"], string> = {
   falta_mao: "falta a mão",
   falta_acesso: "falta acesso",
@@ -32,12 +48,15 @@ export function CartaoPlano({
   plano,
   pergunta,
   decisao,
+  modo,
   aoResponder,
 }: {
   plano: api.Plano;
   /** Só existe quando o plano espera aprovação. Sem ela, o cartão só informa. */
   pergunta?: api.Pergunta;
   decisao?: string;
+  /** O modo que está na caixa AGORA: vale o da hora do clique. */
+  modo: api.Modo;
   aoResponder: AoResponder;
 }) {
   const [recusando, setRecusando] = useState(false);
@@ -45,9 +64,13 @@ export function CartaoPlano({
   const [enviado, setEnviado] = useState(false);
   const aberta = !!pergunta && !decisao && !enviado;
 
-  async function responder(aprovado: boolean, modo?: api.Modo) {
+  async function responder(aprovado: boolean) {
     setEnviado(true);
-    const chegou = await aoResponder(aprovado, modo, aprovado ? undefined : motivo.trim());
+    const chegou = await aoResponder(
+      aprovado,
+      aprovado ? modo : undefined,
+      aprovado ? undefined : motivo.trim(),
+    );
     if (!chegou) setEnviado(false);
   }
 
@@ -96,17 +119,19 @@ export function CartaoPlano({
       )}
 
       {aberta && !recusando && (
-        <div className="acoes">
-          <button className="sim" onClick={() => responder(true, "automatico")}>
-            Aprovar e acompanhar
-          </button>
-          <button onClick={() => responder(true, "passo_a_passo")}>
-            Aprovar passo a passo
-          </button>
-          <button className="nao" onClick={() => setRecusando(true)}>
-            Recusar
-          </button>
-        </div>
+        <>
+          <div className="acoes">
+            <button className="sim" onClick={() => responder(true)}>
+              Aprovar
+            </button>
+            <button className="nao" onClick={() => setRecusando(true)}>
+              Recusar
+            </button>
+          </div>
+          <p className="modo-do-plano">
+            <b>{MODOS[modo].nome}.</b> {MODOS[modo].ajuda} Dá para trocar na caixa, embaixo.
+          </p>
+        </>
       )}
 
       {aberta && recusando && (

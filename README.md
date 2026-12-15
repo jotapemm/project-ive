@@ -33,7 +33,7 @@ notepad .env          # escolha o motor e preencha o que ele precisa
 Confira se está de pé:
 
 ```powershell
-python -m pytest -q          # 34 testes, nenhum gasta API
+python -m pytest -q          # os testes, nenhum gasta API
 python main.py --ferramentas # mostra o cardápio
 ```
 
@@ -153,11 +153,9 @@ O ponto de arquitetura mais importante do servidor:
 Mandar um clique de botão pra uma IA interpretar é mais lento, mais caro e
 pode errar.
 
-Na interface, hoje, só a **caixa de texto** tem gatilho: a chamada direta
-existe no `api.ts` (`chamarFerramenta`) e no servidor, mas os botões que a
-disparavam saíram da barra lateral — ocupavam a barra inteira e ninguém
-usava. A conversa ainda sabe **exibir** uma resposta direta, etiquetada
-(`direto · inspecionar_coluna`); o que falta é quem a peça.
+Na interface, quem faz a chamada direta são os **comandos de barra** da
+caixa (`/arquivos`, `/ler`, `/cnpj`). O que não começa com `/` passa pelo
+modelo.
 
 ---
 
@@ -178,8 +176,8 @@ corta a fala por volta de 15 segundos quando a frase é longa demais.
 
 ### Conversa por voz — `ui/src/ModoVoz.tsx` + `ui/src/Esfera.tsx`
 
-O `◎` ao lado da caixa troca a conversa de texto pela de voz. A entrada é
-o mesmo arco da logo, mas com a câmera seguindo o ponto:
+O botão de ondas da caixa troca a conversa de texto pela de voz. A entrada é
+o arco da primeira logo, mas com a câmera seguindo o ponto:
 
 ```
 ▌·   o "i"
@@ -415,52 +413,65 @@ senão a tela pisca na cor padrão.
 
 ## A marca
 
-**Logo principal: `I.V.E`.** **Marca simples: só o `i`** — para favicon,
-cabeçalho apertado e qualquer lugar onde a palavra inteira não caiba.
-
-O conceito da animação: o pingo quadrado do **i** é a flecha e a haste é o
-arco. Ela encolhe pra armar, estica de volta e lança o quadrado, que gira
-uma volta e cai virando o **primeiro ponto de I.V.E** — enquanto a haste
-vira o **I** maiúsculo e o V e o E entram pela esquerda.
-
-Ela toca como **inicialização** ao abrir o sistema, e depois entrega a tela.
-Clicar pula. Só aparece uma vez por aba, senão o Vite a repetiria a cada
-arquivo salvo.
+**"ive"**, minúsculo, com o **pingo vivo**: o pingo do "i" é a única peça na
+cor de destaque, e pulsa devagar. Em lugar apertado (a aba do navegador) vai
+só o "i".
 
 ```
-ui/src/logo.css     os keyframes — desenho original, intacto
-ui/src/Logo.tsx     <LogoIVE> e <LogoMarca> + a medição
-ui/public/favicon.svg
+ui/src/Marca.tsx        o desenho (SVG) — <Marca altura={40} />
+ui/src/marca.css        a cor e o pulso
+ui/public/favicon.svg   só o "i", mais encorpado
 ```
 
-Duas decisões que valem saber:
+**As letras são desenho, não fonte.** Nada vem da internet, e a marca é igual
+em qualquer máquina, com ou sem rede.
 
-**As medidas não estão chumbadas.** O `Logo.tsx` mede o glifo `I` da fonte
-real num canvas e escreve as variáveis CSS. A barra tem exatamente a
-espessura do I em qualquer tamanho, e nada entorta se a fonte demorar a
-carregar.
+**O pingo começa na linha do topo do "v"**, e o "e" fica um pouco mais perto
+do "v" do que a régua mandaria: o "v" afina embaixo e o "e" é redondo, então
+com a mesma distância do "i" ele parecia solto.
 
-**A abertura anda pelo relógio da animação, não pelo relógio de parede.**
-Navegador congela animação CSS em página oculta, mas `setTimeout` continua
-correndo — com timers, abrir o app numa aba em segundo plano fazia a
-abertura terminar sem nunca ter animado. `requestAnimationFrame` congela
-junto com a animação, então os dois concordam.
+### A chegada
 
-**A fonte é uma variável só.** `--fonte-logo` no `estilo.css` + o `<link>` no
-`index.html`. Compare as opções lado a lado abrindo `/fontes.html` com a UI
-no ar — a página monta cada fonte com a mesma construção da logo real (barra
-e quadrado desenhados, só o V e o E vindos da fonte), então a comparação é
-justa. Hoje: **Anton**.
+Na abertura o conteúdo sobe e pousa em menos de um segundo, junto com uma
+crista de onda no fundo. Não há tela de abertura para esperar ou pular.
 
-> ⚠️ **A fonte vem do Google Fonts**, ou seja, é um pedido para a internet.
-> Com o motor local o IVE roda offline e a logo cai no fallback do sistema.
-> Para fechar isso, baixe o `.woff2` para `ui/public/fontes/` e troque o
-> `<link>` por um `@font-face`.
+```
+ui/src/Recepcao.tsx     a marca, a saudação e, na primeira vez, o nome
+ui/src/frases.ts        as saudações — mexa aqui para trocar ou somar uma
+ui/src/Ondas.tsx        o fundo de caracteres; a conta da onda está no mar.ts
+```
 
-> ⚠️ **Não chame nada de `.barra` no CSS de layout.** Já aconteceu: a barra
-> lateral usava esse nome, e o `border-radius: 14px` dela vazou para dentro
-> da marca, arredondando o I e um dos pontos. As peças da logo agora são
-> `.tira`, e o `logo.css` zera raio/borda/padding explicitamente.
+O fundo segue a cor de Personalizar, acalma em volta de todo elemento com
+`data-calma` e **some quando a conversa começa**, parando a animação junto:
+tela de trabalho é quieta e não gasta processador à toa.
+
+> O nome que a IVE usa fica só neste navegador (`ui/src/pessoa.ts`). Não é
+> login e não protege nada. A conta iPEX é um projeto próprio.
+
+### A caixa
+
+O **+** anexa arquivo ou pasta, abre os comandos e troca o modo, que fica
+escrito ao lado. A seta da direita escolhe o modelo: os que o Ollama tem
+instalados e o Claude do `.env`.
+
+| comando | o que faz |
+|---|---|
+| `/arquivos` | mostra o que a IVE enxerga |
+| `/ler planilha.xlsx` | as primeiras linhas, na hora |
+| `/cnpj guia.pdf` | os CNPJs de um PDF |
+| `/novo` · `/voz` | conversa nova · conversa por voz |
+
+Os três primeiros chamam a automação direto, sem modelo: não custam nada e
+não entram na memória da conversa. Para criar outro desses, basta uma linha
+em `ui/src/comandos.ts`.
+
+| modo | o que muda depois de aprovar o plano |
+|---|---|
+| **Acompanhar** | a IVE segue, e para se sair do plano |
+| **Passo a passo** | mais um sim em cada passo do plano |
+
+Trocar o modo com um plano em andamento vale já na próxima escrita. Não
+existe um modo que aprove sozinho, e é de propósito.
 
 ## Estrutura
 
@@ -483,11 +494,13 @@ justa. Hoje: **Anton**.
 │       └── arquivos.py      listar_arquivos, extrair_texto_pdf, extrair_cnpj_do_pdf
 ├── ui/                      interface React + TypeScript (Vite)
 │   ├── src/api.ts           cliente tipado — o React Native reaproveita inteiro
-│   ├── src/Logo.tsx         marca I.V.E + marca simples "i" + abertura
-│   └── src/logo.css         a animação do arco
+│   ├── src/Marca.tsx        a marca "ive"
+│   ├── src/Caixa.tsx        a caixa: anexos, comandos, modo e modelo
+│   ├── src/Ondas.tsx        o fundo da chegada
+│   └── testes/              a lógica da tela — npm test --prefix ui
 ├── dados/                   ⚠️ único lugar que o agente enxerga
 ├── logs/                    banco de auditoria (fora do git)
-└── tests/                   34 testes, nenhum gasta API
+└── tests/                   os testes, nenhum gasta API
 ```
 
 ### Onde este repositório fica
