@@ -60,6 +60,7 @@ class Tarefa:
 
     usuario:        quem está pedindo (vai pro log).
     motor:          sobrescreve IVE_MOTOR nesta conversa.
+    modelo:         qual modelo desse motor. None = o do config.
     portao:         quem responde às perguntas de escrita. Ver aprovacao.py.
     decidir_plano:  quem aprova o plano. Padrão: recusa.
     ao_vivo:        callback de progresso (print, fila de eventos...).
@@ -79,7 +80,8 @@ class Tarefa:
                  ao_vivo: Optional[Callable[[str], None]] = None,
                  ao_plano: Optional[Callable[[plano.Plano], None]] = None,
                  parar: Optional[threading.Event] = None,
-                 sessao: Optional[str] = None) -> None:
+                 sessao: Optional[str] = None,
+                 modelo: Optional[str] = None) -> None:
         self.usuario = usuario
         self.sessao = sessao
         self._aviso = ao_vivo or (lambda _: None)
@@ -90,7 +92,7 @@ class Tarefa:
 
         # Escolhido aqui, e não no turno: motor mal configurado aparece
         # na hora de criar a conversa, não no meio dela.
-        self._cerebro = motores.escolher(motor)
+        self._cerebro = motores.escolher(motor, modelo)
         self._historico: Optional[list] = None
 
         # O contrato. Vale da aprovação até o próximo plano.
@@ -294,6 +296,11 @@ class Tarefa:
         # Plano novo zera os passos confirmados: o "sim" foi dado a outro plano.
         self.plano, self.modo, self._aprovados = novo, modo, set()
 
+    def trocar_modo(self, modo: str) -> None:
+        """Vale já na próxima escrita. Sem plano aprovado não há o que mudar."""
+        if self.plano is not None:
+            self.modo = modo
+
     def _julgar(self, chamada: Chamada, execucao_id: int) -> Optional[str]:
         """
         O contrato, na hora da chamada. Devolve o motivo da recusa, ou None.
@@ -341,7 +348,8 @@ def rodar(pedido: str, usuario: str = "local",
           ao_vivo: Optional[Callable[[str], None]] = None,
           motor: Optional[str] = None,
           portao: Optional[aprovacao.Portao] = None,
-          decidir_plano: Optional[aprovacao.PortaoDePlano] = None) -> dict:
+          decidir_plano: Optional[aprovacao.PortaoDePlano] = None,
+          modelo: Optional[str] = None) -> dict:
     """
     Uma tarefa de um turno só, do começo ao fim. Ver `Tarefa`.
 
@@ -349,5 +357,5 @@ def rodar(pedido: str, usuario: str = "local",
     passar um está dizendo "esta execução é só leitura" — e é assim que
     tem que ser: esquecer o argumento não pode virar permissão.
     """
-    return Tarefa(usuario=usuario, motor=motor, portao=portao,
+    return Tarefa(usuario=usuario, motor=motor, modelo=modelo, portao=portao,
                   decidir_plano=decidir_plano, ao_vivo=ao_vivo).turno(pedido)
