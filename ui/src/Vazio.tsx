@@ -1,51 +1,22 @@
 /**
- * O ciclo do buraco negro: aproxima, afunda, e volta ao início.
+ * O buraco negro: câmera parada, matéria girando.
  *
- * O motor (vazio.ts) só sabe desenhar um instante, dado `queda` de 0 a 1.
- * Quem conta o tempo é este arquivo.
+ * Não há aproximação. A câmera fica fixa em 4,3 raios — a distância onde o
+ * disco ainda envolve a vista (a borda interna dele é 2,2; mais perto, ele
+ * escapa do quadro). O que se move é a matéria em órbita e o arrasto lento
+ * do ângulo da câmera.
  *
- * O CICLO
+ * Por isso `queda` é a constante 1: o motor continua aceitando o parâmetro
+ * e desenhando o fundo do mergulho, só que para sempre.
  *
- *   0 ─ 8 s    aproximação: a câmera cai de 24 para 2,4 raios
- *   8 ─ 14 s   o fundo: 6 segundos com o céu lenteado em volta da sombra
- *   14 ─ 22 s  a volta
- *
- * POR QUE A VOLTA NÃO DÁ SOLAVANCO
- *
- * A emenda de um laço se vê na DERIVADA, não no valor. Uma rampa linear
- * chega a 0 andando e sai de 0 andando no sentido contrário: o valor casa,
- * a velocidade inverte de um quadro para o outro, e o olho lê como um
- * tranco.
- *
- * `meioCosseno` vale 0 e 1 nas pontas com velocidade ZERO nas duas. Então
- * a descida termina parada, o fundo é parado, a subida começa parada e
- * termina parada — e o próximo ciclo recomeça parado. Não existe instante
- * em que a velocidade pule.
- *
- * O relógio do shader (`tempo`) nunca reinicia: o azimute e a textura do
- * disco seguem correndo. Se ele reiniciasse junto, o disco saltaria para
- * trás a cada 26 segundos.
+ * O relógio do shader entra 8 s adiantado só para o céu não abrir com
+ * todas as estrelas no mesmo ponto do piscar.
  */
 
 import { useEffect, useRef } from "react";
 import { criarMotor } from "./vazio-gl";
 
-const DESCE = 8;
-const FUNDO = 6;
-const SOBE = 8;
-const CICLO = DESCE + FUNDO + SOBE;
-
-/** 0→1 com velocidade zero nas duas pontas. */
-const meioCosseno = (x: number) => 0.5 - 0.5 * Math.cos(Math.PI * Math.min(1, Math.max(0, x)));
-
-function quedaEm(t: number): number {
-  const s = t % CICLO;
-  if (s < DESCE) return meioCosseno(s / DESCE);
-  if (s < DESCE + FUNDO) return 1;
-  return meioCosseno(1 - (s - DESCE - FUNDO) / SOBE);
-}
-
-export function Vazio() {
+export function Vazio({ className }: { className?: string }) {
   const tela = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -63,12 +34,10 @@ export function Vazio() {
       leve,
       aoPerder: () => {
         perdido = true;
-        // Sem GPU o painel fica no gradiente do CSS. É feio falhar calado,
-        // mas pior seria uma tela preta no lugar do desenho.
+        // sem GPU sobra o gradiente do CSS; melhor que um retângulo preto
         canvas.style.opacity = "0";
       },
     });
-
     if (!motor) {
       canvas.style.opacity = "0";
       return;
@@ -77,45 +46,31 @@ export function Vazio() {
     const ro = new ResizeObserver(() => motor.redimensionar());
     ro.observe(canvas);
 
-    /*
-     * Com reduced-motion: um quadro só, e nada se mexe. 0,16 é longe o
-     * bastante para o disco inteiro caber e perto o bastante para a lente
-     * já levantar a metade de trás — é a pose que explica o objeto.
-     */
-    if (parado) {
-      motor.desenhar(30, 0.16);
-      return () => {
-        ro.disconnect();
-        motor.destruir();
-      };
-    }
+    const desenhar = (seg: number) => motor.desenhar(seg + 8, 1);
+    // primeiro quadro síncrono: em aba de segundo plano o rAF não dispara
+    desenhar(0);
+
+    const limpar = () => {
+      ro.disconnect();
+      motor.destruir();
+    };
+
+    if (parado) return limpar;
 
     let raf = 0;
     const origem = performance.now();
-
     const quadro = (agora: number) => {
       if (perdido) return;
-      const seg = (agora - origem) / 1000;
-      /*
-       * DOIS relógios, de propósito.
-       *
-       * O do shader anda 8 s adiantado só para o céu não abrir com todas
-       * as estrelas no mesmo ponto do piscar. A QUEDA usa o relógio cru:
-       * adiantada junto, a página abria com 8 s de ciclo já corridos — ou
-       * seja, direto no fundo do mergulho, e ninguém via a aproximação,
-       * que é o começo da história.
-       */
-      motor.desenhar(seg + 8, quedaEm(seg));
+      desenhar((agora - origem) / 1000);
       raf = requestAnimationFrame(quadro);
     };
     raf = requestAnimationFrame(quadro);
 
     return () => {
       cancelAnimationFrame(raf);
-      ro.disconnect();
-      motor.destruir();
+      limpar();
     };
   }, []);
 
-  return <canvas ref={tela} className="vazio" aria-hidden="true" />;
+  return <canvas ref={tela} className={className ?? "vazio"} aria-hidden="true" />;
 }
