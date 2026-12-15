@@ -12,16 +12,26 @@
  * chega perto.
  *
  * O QUE `queda` FAZ (0 = longe, 1 = no fundo):
- *   · a câmera cai de 24 para 1,32 raios, em progressão geométrica — queda
+ *   · a câmera cai de 24 para 4,3 raios, em progressão geométrica — queda
  *     livre acelera, e o `pow` reproduz isso sem precisar simular;
- *   · o campo de visão abre de 0,78 para 2,5 radianos. É esta linha que
- *     produz a imagem da NASA: tão perto do horizonte a sombra cobre mais
- *     de meio céu, e só um olho-de-peixe largo ainda mostra o anel de
- *     estrelas espremido em volta dela.
+ *   · o campo de visão abre de 0,78 para 1,55 radianos, e é essa abertura
+ *     que entorta o céu nas bordas.
  *
- * A paleta é a da IVE: o disco vai do roxo escuro ao branco puro. No
- * portfólio ele era nanquim, cinza ao branco — aqui a cor de destaque é
- * parte da marca e entra no lugar do cinza.
+ * ONDE O MERGULHO PARA, E POR QUÊ
+ *
+ * Em 4,3 raios — bem longe do horizonte, e isso é escolha de imagem.
+ *
+ * A borda interna do disco fica em 2,2 raios. Passando disso a câmera
+ * entra DENTRO do buraco do disco: ele deixa de envolver a vista e escapa
+ * para fora do quadro, sobrando sombra no meio e vazio em volta. Foi o
+ * "breu" que apareceu no primeiro desenho — tecnicamente certo e morto na
+ * tela.
+ *
+ * Em 4,3 a câmera ainda está fora do disco, então ele cruza o quadro em
+ * faixas, por cima e por baixo, e a lente enrola a metade de trás por
+ * cima da sombra. A sombra fica com ~15° de raio angular contra os ~57°
+ * que a tela cobre: presente, dominante, e sem engolir a cena.
+ *
  */
 
 type Opcoes = {
@@ -83,9 +93,9 @@ vec3 ceu(vec3 d){
   float n2 = fbm3(d * 6.0 + 11.0);
   // base quase preta, com um resto de roxo: é o --fundo da IVE visto de longe
   vec3 col = vec3(0.0150, 0.0140, 0.0320);
-  col += vec3(0.023, 0.020, 0.032) * banda * (0.35 + 1.3 * n1);
+  col += vec3(0.058, 0.050, 0.086) * banda * (0.35 + 1.3 * n1);
   col += vec3(0.010, 0.009, 0.014) * n1 * n1 * n1;
-  col *= 1.0 - 0.6 * smoothstep(0.5, 0.68, n2) * banda;
+  col *= 1.0 - 0.78 * smoothstep(0.40, 0.66, n2) * banda;
   for (int l = 0; l < 2; l++){
     float fl = float(l);
     float esc = 64.0 * pow(1.9, fl);
@@ -93,7 +103,7 @@ vec3 ceu(vec3 d){
     vec3 id = floor(q);
     vec3 f = fract(q) - 0.5;
     float h = hash13(id + fl * 31.7);
-    float lim = 0.84 - 0.1 * banda;
+    float lim = 0.80 - 0.12 * banda;
     if (h > lim){
       vec3 o = (hash33(id + fl * 7.3) - 0.5) * 0.5;
       float br = (h - lim) / (1.0 - lim);
@@ -126,7 +136,11 @@ vec4 disco(vec3 hit, float r, vec3 v){
   float w1 = 1.0 - abs(2.0 * t1 / per - 1.0);
   float n = texturaDisco(a, r, t1) * w1 + texturaDisco(a, r, t2) * (1.0 - w1);
   n = smoothstep(0.42, 0.68, n);
-  float I = pow(3.0 / r, 2.0) * smoothstep(2.55, 3.3, r) * (1.0 - smoothstep(9.0, 13.5, r));
+  /* O expoente 1,35 no lugar de 2,0 é o que faz o disco virar FAIXA.
+     Caindo com 1/r² ele morria por volta de r = 10 e sobrava um anel
+     curto; mais lento, ele chega aos 26 raios ainda visível e cruza o
+     quadro inteiro, por cima e por baixo. */
+  float I = pow(3.0 / r, 1.35) * smoothstep(2.3, 2.9, r) * (1.0 - smoothstep(17.0, 26.0, r));
   /* Doppler relativístico: o lado que vem na nossa direção fica muito mais
      claro que o que foge. É o que faz o anel ser assimétrico — e é física,
      não um degradê escolhido a olho. */
@@ -138,7 +152,7 @@ vec4 disco(vec3 hit, float r, vec3 v){
   float g = sqrt(max(1.0 - 1.0 / r, 0.0));
   float realce = clamp(pow(D * g, 3.0), 0.05, 5.0);
   float temp = clamp(I * 0.9 * D * g + 0.12, 0.0, 1.5);
-  vec3 c = paletaDisco(temp) * I * realce * (0.06 + 1.5 * n) * 1.5;
+  vec3 c = paletaDisco(temp) * I * realce * (0.06 + 1.5 * n) * 1.9;
   float alfa = clamp(I * (0.12 + 0.9 * n) * 1.4, 0.0, 0.95);
   return vec4(c, alfa);
 }
@@ -147,8 +161,12 @@ void main(){
   vec2 frag = gl_FragCoord.xy;
   float sz = min(uRes.x, uRes.y);
   vec2 uv = (frag - 0.5 * uRes) / sz;
+  /* A sombra DESCE conforme a queda. Centrada ela lê como um disco preto;
+     baixa, com o disco passando por cima, ela lê como a cúpula que se vê
+     mergulhando — que é o enquadramento da referência. */
+  uv.y += 0.07 * uQueda;
 
-  float dist = 24.0 * pow(1.32 / 24.0, uQueda);
+  float dist = 24.0 * pow(4.3 / 24.0, uQueda);
   float incl = mix(0.15, 0.07, uQueda);
   float az = 0.6 + uTempo * 0.012 + uQueda * 1.1;
   vec3 cam = dist * vec3(cos(incl) * sin(az), sin(incl), -cos(incl) * cos(az));
@@ -160,7 +178,7 @@ void main(){
   vec3 u2 = up * cos(rl) - rt * sin(rl);
 
   // o olho-de-peixe que abre na queda: ver o cabeçalho do arquivo
-  float campo = mix(0.78, 2.5, smoothstep(0.2, 1.0, uQueda));
+  float campo = mix(0.78, 1.55, smoothstep(0.2, 1.0, uQueda));
   float lu = length(uv);
   float ang = lu * campo;
   vec2 du = uv / max(lu, 1e-5);
@@ -185,7 +203,7 @@ void main(){
     if (p.y * np.y < 0.0){
       vec3 hit = p + (np - p) * (p.y / (p.y - np.y));
       float hr = length(hit.xz);
-      if (hr > 2.5 && hr < 14.0){
+      if (hr > 2.2 && hr < 26.0){
         vec4 dc = disco(hit, hr, v);
         col += (1.0 - alfa) * dc.rgb;
         alfa += (1.0 - alfa) * dc.a;
@@ -196,7 +214,7 @@ void main(){
   }
   if (!preso && alfa < 0.97) col += (1.0 - alfa) * ceu(normalize(v));
   // tom: comprime o alto sem cortar, senão o miolo do disco vira chapa branca
-  col = 1.0 - exp(-col * 1.15);
+  col = 1.0 - exp(-col * 1.45);
   gl_FragColor = vec4(col, 1.0);
 }
 `;
