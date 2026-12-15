@@ -32,6 +32,7 @@ import { ModoVoz } from "./ModoVoz";
 import { Ondas } from "./Ondas";
 import { CartaoPergunta, CartaoPlano, MODOS } from "./Plano";
 import { Recepcao } from "./Recepcao";
+import { Entrada } from "./Entrada";
 
 const CHAVE_MODO = "ive-modo";
 
@@ -439,6 +440,18 @@ export default function App() {
 
   const trocarNome = (n: string) => setNome(pessoa.guardar(n));
 
+  /*
+   * O portao.
+   *
+   * Sem nome nao ha IVE: a entrada vem ANTES de tudo, inclusive do modo de
+   * voz e da tela de erro. Montar a conversa atras dela gastaria pedidos ao
+   * servidor para uma tela que ninguem esta vendo.
+   *
+   * Quando a conta iPEX existir, a condicao deixa de ser "tem nome" e passa
+   * a ser "tem sessao"; o resto deste arquivo nao muda.
+   */
+  if (!nome) return <Entrada aoEntrar={trocarNome} />;
+
   if (modoVoz) {
     return (
       <ModoVoz
@@ -474,7 +487,6 @@ export default function App() {
             trilha={trilha}
             modo={modo}
             nome={nome}
-            aoDizerNome={trocarNome}
             aoResponder={responder}
             aoFalar={falar}
             caixa={
@@ -883,7 +895,6 @@ function Principal({
   trilha,
   modo,
   nome,
-  aoDizerNome,
   aoResponder,
   aoFalar,
   caixa,
@@ -893,7 +904,6 @@ function Principal({
   trilha: string[];
   modo: api.Modo;
   nome: string;
-  aoDizerNome: (n: string) => void;
   aoResponder: AoResponder;
   aoFalar: (t: string) => void;
   caixa: React.ReactNode;
@@ -917,7 +927,7 @@ function Principal({
   return (
     <main className={`principal ${vazio ? "hero" : ""}`}>
       {vazio ? (
-        <Recepcao nome={nome} aoDizerNome={aoDizerNome} />
+        <Recepcao nome={nome} />
       ) : (
         <div className="conversa">
           {mensagens.map((m, i) => (
