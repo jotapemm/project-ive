@@ -36,6 +36,48 @@ def test_ollama_fora_do_ar_falha_cedo(monkeypatch):
     assert "Ollama" in str(e.value)
 
 
+# --- escolha do modelo -------------------------------------------------
+
+def test_modelo_local_pedido_e_o_que_roda(monkeypatch, ollama):
+    monkeypatch.setattr("ive.config.MODELO_LOCAL", "qwen3:4b")
+    ollama("qwen3:4b", "qwen3:4b-instruct")
+    motor = motores.escolher("local", "qwen3:4b-instruct")
+    # a descrição é o que vai para o log: tem que ser o modelo usado
+    assert motor.descricao == "local · qwen3:4b-instruct"
+
+
+def test_modelo_local_pedido_tem_que_ser_o_nome_exato(monkeypatch, ollama):
+    """Ter o irmão de mesma família não serve: o Ollama daria 404 no meio da tarefa."""
+    monkeypatch.setattr("ive.config.MODELO_LOCAL", "qwen3:4b")
+    ollama("qwen3:4b")
+    with pytest.raises(ErroDeMotor) as e:
+        motores.escolher("local", "qwen3:4b-instruct")
+    assert "ollama pull qwen3:4b-instruct" in str(e.value)
+
+
+def test_modelo_padrao_continua_aceitando_a_mesma_familia(monkeypatch, ollama):
+    """Há quem tenha só o '-instruct' baixado e o padrão no .env. Não quebra."""
+    monkeypatch.setattr("ive.config.MODELO_LOCAL", "qwen3:4b")
+    ollama("qwen3:4b-instruct")
+    assert motores.escolher("local").descricao == "local · qwen3:4b"
+
+
+def test_nuvem_recusa_modelo_que_nao_e_o_configurado(monkeypatch):
+    """O nome vem do navegador. Outro modelo é outro preço, na conta do dono."""
+    monkeypatch.setattr("ive.config.API_KEY", "sk-ant-teste-falsa")
+    monkeypatch.setattr("ive.config.MODELO", "claude-configurado")
+    with pytest.raises(ErroDeMotor) as e:
+        motores.escolher("anthropic", "claude-mais-caro")
+    assert "claude-mais-caro" in str(e.value) and "claude-configurado" in str(e.value)
+
+
+def test_nuvem_aceita_o_modelo_configurado_pelo_nome(monkeypatch):
+    monkeypatch.setattr("ive.config.API_KEY", "sk-ant-teste-falsa")
+    monkeypatch.setattr("ive.config.MODELO", "claude-configurado")
+    motor = motores.escolher("anthropic", "claude-configurado")
+    assert motor.descricao == "anthropic · claude-configurado"
+
+
 # --- tradução do cardápio ----------------------------------------------
 # A Anthropic chama de 'input_schema'; o Ollama segue o formato da OpenAI
 # e chama de 'parameters'. Se essa tradução escorregar, o modelo local
