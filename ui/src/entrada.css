@@ -45,14 +45,6 @@
   line-height: 1.1;
 }
 
-.entrada-linha {
-  margin: 0 0 8px;
-  max-width: 34ch;
-  font-size: 13.5px;
-  line-height: 1.55;
-  color: var(--fraco);
-}
-
 .entrada-cartao {
   display: flex;
   flex-direction: column;

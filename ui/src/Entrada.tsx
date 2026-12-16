@@ -40,10 +40,6 @@ export function Entrada({ aoEntrar }: { aoEntrar: (nome: string) => void }) {
         <div className="entrada-miolo">
           <Marca altura={52} />
           <h1>Entre para começar</h1>
-          <p className="entrada-linha">
-            É da sua conta que a ive tira o seu nome — ela não vai precisar
-            perguntar.
-          </p>
 
           <div className="entrada-cartao">
             <button className="conta" aria-disabled="true" onClick={aindaNao}>
