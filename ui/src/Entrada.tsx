@@ -9,15 +9,10 @@
  *
  * O QUE AINDA NÃO EXISTE
  *
- * Google, Apple e e-mail estão DESABILITADOS, com o motivo no `title`. É a
- * mesma convenção do resto do projeto, e é deliberada: botão bonito que
- * não faz nada é pior do que botão que avisa. A conta iPEX é projeto
- * próprio — servidor, recuperação de senha, LGPD — e entra aqui depois.
- *
- * Enquanto isso, a porta dos fundos: a pessoa diz o nome e entra. É o
- * mesmo `pessoa.ts` de antes, só que agora mora na entrada em vez de na
- * conversa. Quando a conta existir, este trecho sai inteiro e o nome passa
- * a vir do servidor.
+ * Google, Apple e e-mail têm a aparência final e avisam ao clicar que a
+ * conta iPEX ainda não existe — igual à /entrar da landing. Enquanto isso a
+ * pessoa entra dizendo o nome (`pessoa.ts`). Quando a conta existir, esse
+ * trecho sai inteiro e o nome passa a vir do servidor.
  *
  * O LADO DIREITO
  *
@@ -31,74 +26,82 @@ import { Marca } from "./Marca";
 import { Vazio } from "./Vazio";
 import "./entrada.css";
 
-const EM_BREVE = "Ainda não existe — a conta iPEX vem depois";
+const AVISO = "Ainda não dá para entrar: a conta iPEX entra no ar em breve.";
 
 export function Entrada({ aoEntrar }: { aoEntrar: (nome: string) => void }) {
   const [nome, setNome] = useState("");
+  const [avisando, setAvisando] = useState(false);
+  const aindaNao = () => setAvisando(true);
   const limpo = nome.trim();
 
   return (
     <div className="entrada">
       <section className="entrada-lado">
-        <div className="entrada-cartao">
-          <Marca altura={34} />
-
+        <div className="entrada-miolo">
+          <Marca altura={52} />
           <h1>Entre para começar</h1>
           <p className="entrada-linha">
             É da sua conta que a ive tira o seu nome — ela não vai precisar
             perguntar.
           </p>
 
-          <div className="entrada-contas">
-            <button className="conta" disabled title={EM_BREVE}>
+          <div className="entrada-cartao">
+            <button className="conta" aria-disabled="true" onClick={aindaNao}>
               <IconeGoogle />
-              <span>Continuar com o Google</span>
+              Continuar com o Google
             </button>
-            <button className="conta" disabled title={EM_BREVE}>
+            <button className="conta" aria-disabled="true" onClick={aindaNao}>
               <IconeApple />
-              <span>Continuar com a Apple</span>
+              Continuar com a Apple
             </button>
-          </div>
 
-          <div className="entrada-ou"><span>ou</span></div>
+            <div className="entrada-ou"><span>ou</span></div>
 
-          <label className="entrada-campo">
-            <span className="entrada-rotulo">E-mail</span>
-            <input type="email" placeholder="voce@escritorio.com.br" disabled title={EM_BREVE} />
-          </label>
-          <button className="conta forte" disabled title={EM_BREVE}>
-            Continuar com e-mail
-          </button>
-
-          {/*
-            A porta dos fundos. Fica separada por uma régua e com o aviso
-            escrito, para ninguém confundir com as opções de cima.
-          */}
-          <div className="entrada-provisorio">
-            <p>Ainda não há contas. Por enquanto, só me diga como te chamo:</p>
             <form
+              className="entrada-email"
               onSubmit={(e) => {
                 e.preventDefault();
-                if (limpo) aoEntrar(limpo);
+                aindaNao();
               }}
             >
-              <input
-                value={nome}
-                onChange={(e) => setNome(e.target.value)}
-                placeholder="Seu nome"
-                aria-label="Seu nome"
-                maxLength={40}
-                autoFocus
-              />
-              <button type="submit" disabled={!limpo}>Entrar</button>
+              <input type="email" autoComplete="email" placeholder="Digite seu e-mail" aria-label="Seu e-mail" />
+              <button className="conta forte" type="submit" aria-disabled="true">
+                Continuar com e-mail
+              </button>
             </form>
-          </div>
 
-          <p className="entrada-rodape">
-            Ao continuar, você concorda com os termos da iPEX.
-          </p>
+            <p className="entrada-aviso" role="status">{avisando ? AVISO : ""}</p>
+
+            {/* Porta provisória: enquanto não há conta, o nome é o que deixa entrar. */}
+            <div className="entrada-provisorio">
+              <p>Por enquanto, só me diga como te chamo:</p>
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (limpo) aoEntrar(limpo);
+                }}
+              >
+                <input
+                  value={nome}
+                  onChange={(e) => setNome(e.target.value)}
+                  placeholder="Seu nome"
+                  aria-label="Seu nome"
+                  maxLength={40}
+                  autoFocus
+                />
+                <button type="submit" disabled={!limpo}>Entrar</button>
+              </form>
+            </div>
+
+            <p className="entrada-rodape">
+              Ao continuar, você declara estar ciente da Política de Privacidade
+              da iPEX.
+            </p>
+          </div>
         </div>
       </section>
+
+      <div className="entrada-divisor" aria-hidden="true" />
 
       <section className="entrada-ceu">
         <Vazio />
