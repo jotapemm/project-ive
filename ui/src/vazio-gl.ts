@@ -12,14 +12,14 @@
  * chega perto.
  *
  * O QUE `queda` FAZ (0 = longe, 1 = no fundo):
- *   · a câmera cai de 24 para 4,3 raios, em progressão geométrica — queda
+ *   · a câmera cai de 24 para 7 raios, em progressão geométrica — queda
  *     livre acelera, e o `pow` reproduz isso sem precisar simular;
  *   · o campo de visão abre de 0,78 para 1,55 radianos, e é essa abertura
  *     que entorta o céu nas bordas.
  *
  * ONDE O MERGULHO PARA, E POR QUÊ
  *
- * Em 4,3 raios — bem longe do horizonte, e isso é escolha de imagem.
+ * Em 7 raios — bem longe do horizonte, e isso é escolha de imagem.
  *
  * A borda interna do disco fica em 2,2 raios. Passando disso a câmera
  * entra DENTRO do buraco do disco: ele deixa de envolver a vista e escapa
@@ -27,7 +27,7 @@
  * "breu" que apareceu no primeiro desenho — tecnicamente certo e morto na
  * tela.
  *
- * Em 4,3 a câmera ainda está fora do disco, então ele cruza o quadro em
+ * Em 7 a câmera ainda está fora do disco, então ele cruza o quadro em
  * faixas, por cima e por baixo, e a lente enrola a metade de trás por
  * cima da sombra. A sombra fica com ~15° de raio angular contra os ~57°
  * que a tela cobre: presente, dominante, e sem engolir a cena.
@@ -166,7 +166,7 @@ void main(){
      mergulhando — que é o enquadramento da referência. */
   uv.y += 0.07 * uQueda;
 
-  float dist = 24.0 * pow(4.3 / 24.0, uQueda);
+  float dist = 24.0 * pow(7.0 / 24.0, uQueda);
   float incl = mix(0.15, 0.07, uQueda);
   float az = 0.6 + uTempo * 0.022 + uQueda * 1.1;
   vec3 cam = dist * vec3(cos(incl) * sin(az), sin(incl), -cos(incl) * cos(az));

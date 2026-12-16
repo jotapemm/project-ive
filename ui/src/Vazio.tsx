@@ -1,7 +1,7 @@
 /**
  * O buraco negro: câmera parada, matéria girando.
  *
- * Não há aproximação. A câmera fica fixa em 4,3 raios — a distância onde o
+ * Não há aproximação. A câmera fica fixa em 7 raios — a distância onde o
  * disco ainda envolve a vista (a borda interna dele é 2,2; mais perto, ele
  * escapa do quadro). O que se move é a matéria em órbita e o arrasto lento
  * do ângulo da câmera.
