@@ -138,9 +138,9 @@ vec4 disco(vec3 hit, float r, vec3 v){
   n = smoothstep(0.42, 0.68, n);
   /* O expoente 1,35 no lugar de 2,0 é o que faz o disco virar FAIXA.
      Caindo com 1/r² ele morria por volta de r = 10 e sobrava um anel
-     curto; mais lento, ele chega aos 26 raios ainda visível e cruza o
+     curto; mais lento, ele segue visível até a borda (11,5 raios) e cruza o
      quadro inteiro, por cima e por baixo. */
-  float I = pow(3.0 / r, 1.35) * smoothstep(2.3, 2.9, r) * (1.0 - smoothstep(17.0, 26.0, r));
+  float I = pow(3.0 / r, 1.35) * smoothstep(2.3, 2.9, r) * (1.0 - smoothstep(9.0, 11.5, r));
   /* Doppler relativístico: o lado que vem na nossa direção fica muito mais
      claro que o que foge. É o que faz o anel ser assimétrico — e é física,
      não um degradê escolhido a olho. */
@@ -203,7 +203,7 @@ void main(){
     if (p.y * np.y < 0.0){
       vec3 hit = p + (np - p) * (p.y / (p.y - np.y));
       float hr = length(hit.xz);
-      if (hr > 2.2 && hr < 26.0){
+      if (hr > 2.2 && hr < 11.5){
         vec4 dc = disco(hit, hr, v);
         col += (1.0 - alfa) * dc.rgb;
         alfa += (1.0 - alfa) * dc.a;
