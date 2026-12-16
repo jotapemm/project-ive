@@ -1,13 +1,10 @@
 /**
  * O buraco negro: câmera parada, matéria girando.
  *
- * Não há aproximação. A câmera fica fixa em 7 raios — a distância onde o
- * disco ainda envolve a vista (a borda interna dele é 2,2; mais perto, ele
- * escapa do quadro). O que se move é a matéria em órbita e o arrasto lento
- * do ângulo da câmera.
- *
- * Por isso `queda` é a constante 1: o motor continua aceitando o parâmetro
- * e desenhando o fundo do mergulho, só que para sempre.
+ * Não há aproximação. A câmera fica parada e longe: `queda` é a constante
+ * 0.3 (perto de 17 raios), com o buraco negro inteiro e o céu em volta. O
+ * que se move é a matéria em órbita e o arrasto lento do ângulo da câmera.
+ * Número maior em `queda` aproxima, menor afasta.
  *
  * O relógio do shader entra 8 s adiantado só para o céu não abrir com
  * todas as estrelas no mesmo ponto do piscar.
@@ -46,7 +43,7 @@ export function Vazio({ className }: { className?: string }) {
     const ro = new ResizeObserver(() => motor.redimensionar());
     ro.observe(canvas);
 
-    const desenhar = (seg: number) => motor.desenhar(seg + 8, 1);
+    const desenhar = (seg: number) => motor.desenhar(seg + 8, 0.3);
     // primeiro quadro síncrono: em aba de segundo plano o rAF não dispara
     desenhar(0);
 
