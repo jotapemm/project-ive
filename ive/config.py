@@ -93,6 +93,9 @@ MAX_ANEXO_MB = int(os.getenv("IVE_MAX_ANEXO_MB", "25"))
 DADOS = Path(os.getenv("IVE_DADOS", RAIZ / "dados")).resolve()
 LOGS = Path(os.getenv("IVE_LOGS", RAIZ / "logs")).resolve()
 BANCO = LOGS / "ive.sqlite3"
+# O que a IVE aprendeu (ive/receitas.py). Fora de DADOS: não é arquivo de
+# cliente, e o modelo não pode abrir nem escrever aqui por ferramenta nenhuma.
+MEMORIA = Path(os.getenv("IVE_MEMORIA", RAIZ / "memoria")).resolve()
 
 DADOS.mkdir(parents=True, exist_ok=True)
 LOGS.mkdir(parents=True, exist_ok=True)
