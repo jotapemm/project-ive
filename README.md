@@ -489,6 +489,8 @@ existe um modo que aprove sozinho, e é de propósito.
 │   │   ├── base.py          o contrato Motor
 │   │   ├── nuvem.py         Anthropic
 │   │   └── local.py         Ollama
+│   ├── receitas.py          o que já deu certo, guardado para repetir
+│   ├── texto.py             comparar texto sem acento nem palavra vazia
 │   └── tools/
 │       ├── planilha.py      ler_planilha, inspecionar_coluna, filtrar_planilha
 │       ├── historico.py     consultar_historico, a busca no que já passou pela IVE
@@ -501,6 +503,7 @@ existe um modo que aprove sozinho, e é de propósito.
 │   └── testes/              a lógica da tela — npm test --prefix ui
 ├── dados/                   ⚠️ único lugar que o agente enxerga
 ├── logs/                    banco de auditoria (fora do git)
+├── memoria/                 o que a IVE aprendeu (fora do git)
 └── tests/                   os testes, nenhum gasta API
 ```
 
