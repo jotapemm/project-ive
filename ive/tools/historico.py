@@ -7,38 +7,27 @@ e vale igual com o motor local e com o da nuvem.
 """
 
 import re
-import unicodedata
 from datetime import date
 
 from .. import logdb
 from ..registry import ferramenta
+from ..texto import MESES, palavras as _palavras, simples as _simples
 
 # Cinco achados com estes cortes dão menos de 8 mil letras, umas 2500 fichas:
 # cabe na janela do modelo local junto com o cardápio e a conversa.
 MAXIMO = 5
 CORTE_PEDIDO, CORTE_RESPOSTA, CORTE_TRECHO = 250, 600, 300
 
-_MESES = ("janeiro", "fevereiro", "marco", "abril", "maio", "junho", "julho",
-          "agosto", "setembro", "outubro", "novembro", "dezembro")
-
-# Palavras que aparecem em todo pedido e não dizem do que ele trata.
-_VAZIAS = set("a o as os um uma de da do das dos em na no nas nos e ou que com "
-              "por para pra pro sobre se eu foi me meu minha qual quando "
-              "ultima ultimas ultimo ultimos recente recentes coisa coisas "
-              "conversa conversas".split())
-
-
-def _simples(texto: str | None) -> str:
-    """Minúsculas e sem acento: "São João" e "sao joao" são a mesma busca."""
-    partes = unicodedata.normalize("NFD", (texto or "").lower())
-    return "".join(c for c in partes if not unicodedata.combining(c))
+# O que uma busca antiga devolveu, ou a receita usada, é cópia de outra
+# conversa: contar isso faria a busca achar a si mesma.
+_COPIAS = ("consultar_historico", "(receita)")
 
 
 def _ler_mes(mes: str) -> tuple[str, str]:
     """(ano, mês). O ano sai vazio quando não foi dito: vale qualquer um."""
     limpo = _simples(mes).strip()
     ano = re.search(r"\b(20\d\d)\b", limpo)
-    nome = next((i for i, m in enumerate(_MESES, 1) if m in limpo), None)
+    nome = next((i for i, m in enumerate(MESES, 1) if m in limpo), None)
     numero = re.search(r"\b(\d{1,2})\b", limpo)
     n = nome or (int(numero[1]) if numero else 0)
     if not 1 <= n <= 12:
@@ -88,16 +77,14 @@ def _trecho(textos: list[str], palavras: list[str]) -> str:
 )
 def consultar_historico(busca: str = "", mes: str = "") -> dict:
     ano, n_mes = _ler_mes(mes) if (mes or "").strip() else ("", "")
-    palavras = [p for p in dict.fromkeys(re.findall(r"\w+", _simples(busca)))
-                if p not in _VAZIAS]
+    palavras = _palavras(busca)
 
     candidatos = []
     for e in logdb.passado():
         if n_mes and (e["iniciada_em"][5:7] != n_mes
                       or not e["iniciada_em"].startswith(ano)):
             continue
-        # O que uma busca antiga devolveu é cópia de outra conversa.
-        lidos = [t for c in e["chamadas"] if c["ferramenta"] != "consultar_historico"
+        lidos = [t for c in e["chamadas"] if c["ferramenta"] not in _COPIAS
                  for t in (c["saida"], c["entrada"]) if t]
         ditos = [d["resumo"] or "" for d in e["decisoes"]]
         tudo = _simples("\n".join([e["pedido"], e["resposta"] or "", *lidos, *ditos]))
