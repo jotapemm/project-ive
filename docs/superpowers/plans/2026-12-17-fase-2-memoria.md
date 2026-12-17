@@ -43,13 +43,18 @@
 
 **Limite conhecido:** se o servidor cair com a conversa aberta, ela não ensina nada.
 
-## Tarefa 4: suporte da iPEX
+## Tarefa 4: suporte da iPEX — feita
 
 **Arquivos:** `ive/memoria.py` (linha de comando), `tests/test_memoria.py`.
 
 `python -m ive.memoria listar | ver <nome> | apagar <nome> | esquecer "<cliente>"`
 
 `esquecer` apaga também do log o que citar aquele cliente (LGPD), mostra antes o que vai sumir e só então pede confirmação.
+
+- Sai a conversa inteira, e não só a fala que cita: a resposta de "e o CNPJ dele?" também é dado do cliente.
+- O nome some de dentro do arquivo do banco, e não só da busca.
+- Corrigir é editar o JSON que o `ver` aponta. Receita que ficar torta é ignorada.
+- **Fora do alcance:** arquivos em `dados/` e cópias de segurança (OneDrive, backup). A ferramenta avisa.
 
 ## Atenção especial da revisão
 
