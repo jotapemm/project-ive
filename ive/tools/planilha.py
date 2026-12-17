@@ -2,8 +2,10 @@
 
 from io import StringIO
 from pathlib import Path
+from typing import Optional
 
 import pandas as pd
+from openpyxl.utils import column_index_from_string, get_column_letter
 
 from ..registry import ferramenta
 from ..seguranca import caminho_seguro
@@ -32,6 +34,26 @@ def _carregar(caminho: str) -> pd.DataFrame:
     return pd.read_excel(alvo, dtype=str, keep_default_na=False)
 
 
+def _achar_coluna(df: pd.DataFrame, coluna: str) -> tuple[Optional[str], bool]:
+    """
+    (nome da coluna, está livre?). Aceita o nome do cabeçalho ou a letra do
+    Excel, porque é assim que a pessoa fala: "escreve na coluna F".
+
+    Livre é a letra logo depois da última coluna usada. Só as 10 seguintes:
+    "UF" também é letra de coluna, a 552ª, mas quem diz UF fala do nome.
+    """
+    if coluna in df.columns:
+        return coluna, False
+    limpa = str(coluna).strip()
+    if limpa.isascii() and limpa.isalpha() and len(limpa) <= 2:
+        i = column_index_from_string(limpa.upper()) - 1
+        if i < len(df.columns):
+            return df.columns[i], False
+        if i < len(df.columns) + 10:
+            return None, True
+    return None, False
+
+
 @ferramenta(
     nome="ler_planilha",
     descricao=(
@@ -58,12 +80,18 @@ def _carregar(caminho: str) -> pd.DataFrame:
 def ler_planilha(caminho: str, linhas: int = 5) -> dict:
     df = _carregar(caminho)
     linhas = max(1, min(int(linhas), LIMITE_LINHAS_AMOSTRA))
-    return {
+    r = {
         "arquivo": caminho,
         "total_linhas": int(len(df)),
         "colunas": list(df.columns),
         "amostra": df.head(linhas).to_dict(orient="records"),
     }
+    if len(df) and not caminho.lower().endswith(".csv"):
+        # Pronto, para o modelo não ter que somar o cabeçalho: com "8 linhas"
+        # ele planejou escrever até a 8, e a última linha é a 9.
+        r["linhas_no_excel"] = f"2 a {len(df) + 1}"
+        r["primeira_coluna_livre"] = get_column_letter(len(df.columns) + 1)
+    return r
 
 
 @ferramenta(
@@ -78,18 +106,23 @@ def ler_planilha(caminho: str, linhas: int = 5) -> dict:
         "type": "object",
         "properties": {
             "caminho": {"type": "string", "description": "Nome do arquivo"},
-            "coluna": {"type": "string", "description": "Nome exato da coluna"},
+            "coluna": {"type": "string", "description": "Nome exato da coluna, ou a letra dela no Excel, ex: 'F'"},
         },
         "required": ["caminho", "coluna"],
     },
 )
 def inspecionar_coluna(caminho: str, coluna: str) -> dict:
     df = _carregar(caminho)
-    if coluna not in df.columns:
+    achada, livre = _achar_coluna(df, coluna)
+    if livre:
+        return {"coluna": coluna.strip().upper(), "livre": True,
+                "aviso": "Esta coluna está vazia e sem cabeçalho. Dá para escrever nela."}
+    if achada is None:
         return {
             "erro": f"Coluna '{coluna}' não existe.",
             "colunas_disponiveis": list(df.columns),
         }
+    coluna = achada
     serie = df[coluna].astype(str).str.strip()
     vazios = int((serie == "").sum())
     preenchidos = serie[serie != ""]
@@ -115,7 +148,7 @@ def inspecionar_coluna(caminho: str, coluna: str) -> dict:
         "type": "object",
         "properties": {
             "caminho": {"type": "string", "description": "Nome do arquivo"},
-            "coluna": {"type": "string", "description": "Coluna a filtrar"},
+            "coluna": {"type": "string", "description": "Coluna a filtrar: nome ou letra"},
             "contem": {
                 "type": "string",
                 "description": "Texto procurado (não diferencia maiúscula/minúscula)",
@@ -126,12 +159,13 @@ def inspecionar_coluna(caminho: str, coluna: str) -> dict:
 )
 def filtrar_planilha(caminho: str, coluna: str, contem: str) -> dict:
     df = _carregar(caminho)
-    if coluna not in df.columns:
+    achada, _ = _achar_coluna(df, coluna)
+    if achada is None:
         return {
             "erro": f"Coluna '{coluna}' não existe.",
             "colunas_disponiveis": list(df.columns),
         }
-    mascara = df[coluna].astype(str).str.contains(contem, case=False, na=False)
+    mascara = df[achada].astype(str).str.contains(contem, case=False, na=False)
     achados = df[mascara]
     return {
         "encontradas": int(len(achados)),
