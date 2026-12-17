@@ -109,7 +109,8 @@ class Tarefa:
                                            cerebro.descricao, sessao=self.sessao)
 
         # O histórico vive enquanto a conversa viver. Acabou a sessão,
-        # some — a memória entre conversas é outra história (fase 3).
+        # some da conversa. O que ficou no log ela busca com
+        # consultar_historico.
         if self._historico is None:
             self._historico = cerebro.abrir(texto)
         else:
