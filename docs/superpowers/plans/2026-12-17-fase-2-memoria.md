@@ -24,27 +24,24 @@
 
 `consultar_historico(busca="", mes="")` → `{hoje, total, palavras_nao_encontradas, achados[]}`
 
-## Tarefa 2: receitas
+## Tarefa 2: receitas — feita
 
-**Arquivos:** `ive/receitas.py`, `ive/tools/receitas.py`, `tests/test_receitas.py`; `IVE_MEMORIA` em `config.py`.
+`ive/receitas.py`, `ive/texto.py`, `IVE_MEMORIA` em `config.py`. Testes em `tests/test_receitas.py`.
 
-- `montar(pedido, plano) -> Receita`: nome, pedidos que a disparam, passos com lacunas (`{mes}`, `{arquivo}`), giros.
-- `guardar(receita)`: um arquivo JSON por receita; recusa o que tiver cara de dado de cliente.
-- `procurar_receita(pedido)`, ferramenta de leitura: a receita mais parecida, ou nada.
+- Um arquivo JSON por receita, em `memoria/receitas/` (fora do git).
+- Mês, ano, data e última linha viram lacuna. CNPJ, CPF, e-mail e valor também: trocar por lacuna protege igual e não joga a receita fora.
+- **Limite conhecido:** nome de cliente escrito no pedido não é reconhecido e fica na receita. A tarefa 4 apaga.
+- **Não virou ferramenta.** A receita vai pronta junto do pedido, porque cada ida a mais ao modelo local custa dezenas de segundos. O uso fica no log, como `(receita)`.
 
-Testes: mês e nome de arquivo viram lacuna; CNPJ, e-mail e valor são recusados; o mesmo trabalho com outro mês cai na mesma receita; arquivo estragado não derruba a busca.
+## Tarefa 3: aprender no fim da conversa — feita
 
-## Tarefa 3: aprender no fim da conversa
+`Tarefa.giros` em `ive/loop.py`, `Sessao.encerrar` em `ive/sessao.py`.
 
-**Arquivos:** `ive/sessao.py`, `ive/receitas.py`, `tests/test_receitas.py`.
+- **acerto:** todo passo que escreve rodou e a conferência bateu;
+- **correção:** a fala seguinte reclamou ("não, era a G", "refaz"). Vale por dois acertos;
+- **nada:** recusado, parado, com erro ou pela metade.
 
-Ao encerrar a sessão, cada plano aprovado vira um giro:
-
-- **acerto:** todos os passos rodaram e a conferência não achou divergência;
-- **correção:** a pessoa recusou um passo ou mandou refazer. Pesa mais que acerto;
-- **nada:** parado, com erro ou pela metade.
-
-Testes: plano recusado não vira receita; parar no meio não conta como acerto; falha ao aprender não impede a sessão de encerrar.
+**Limite conhecido:** se o servidor cair com a conversa aberta, ela não ensina nada.
 
 ## Tarefa 4: suporte da iPEX
 
