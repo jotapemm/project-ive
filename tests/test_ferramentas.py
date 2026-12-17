@@ -62,6 +62,30 @@ def test_coluna_inexistente_devolve_erro_util():
     assert "E-mail" in r["colunas_disponiveis"]
 
 
+def test_coluna_pela_letra_do_excel():
+    """A pessoa diz "coluna C". O qwen respondeu que ela não existia."""
+    r = planilha.inspecionar_coluna(PLANILHA, "c")
+    assert r["coluna"] == "E-mail" and r["vazios"] == 1
+    assert planilha.filtrar_planilha(PLANILHA, "A", "ltda")["encontradas"] == 2
+
+
+def test_coluna_livre_nao_e_erro():
+    r = planilha.inspecionar_coluna(PLANILHA, "F")
+    assert "erro" not in r and r["livre"] is True
+
+
+@pytest.mark.parametrize("nome", ["UF", "NF", "CPF"])
+def test_nome_curto_que_nao_existe_continua_sendo_erro(nome):
+    """São letras de coluna válidas, mas lá longe: aqui é nome, e falta."""
+    assert "erro" in planilha.inspecionar_coluna(PLANILHA, nome)
+
+
+def test_ler_planilha_diz_onde_os_dados_terminam():
+    r = planilha.ler_planilha(PLANILHA)
+    assert r["total_linhas"] == 8 and r["linhas_no_excel"] == "2 a 9"
+    assert r["primeira_coluna_livre"] == "F"
+
+
 def test_filtrar_planilha():
     r = planilha.filtrar_planilha(PLANILHA, "Cliente", "ltda")
     assert r["encontradas"] == 2  # Alfa Comercio Ltda, Zeta Alimentos Ltda

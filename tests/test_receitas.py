@@ -11,7 +11,7 @@ import json
 import pytest
 from conftest import chamadas, texto
 
-from ive import config, logdb, receitas, sessao
+from ive import config, logdb, plano, receitas, sessao
 from test_sessao import _ate_terminar, _esperar
 
 
@@ -173,6 +173,37 @@ def test_falha_ao_aprender_nao_impede_de_encerrar(roteiro, rascunho_falso, monke
         raise OSError("disco cheio")
     monkeypatch.setattr(receitas, "_gravar", quebra)
     deu_certo(roteiro)  # não estoura
+
+
+# --- o valor escrito --------------------------------------------------------
+
+def giro_com(valores):
+    P = plano.Passo
+    p = plano.Plano("x", (P(1, "Marcar", "escrever_celulas", "clientes_agosto.xlsx",
+                            "F2:F9", True),), "", (), ())
+    celulas = [{"endereco": f"F{i}", "valor": v} for i, v in enumerate(valores, 2)]
+    return receitas.Giro([PEDIDO], p, [("escrever_celulas",
+                         {"caminho": "clientes_agosto.xlsx", "celulas": celulas}, {}, None)])
+
+
+def test_lembra_o_que_foi_escrito_quando_e_sempre_igual():
+    """Sem isto, quem marcou "OK" em agosto via "Conferido" em setembro."""
+    receitas.aprender([giro_com(["OK", "OK", "OK"])])
+    r = receitas.procurar(PEDIDO)
+    assert r["passos"][0]["valor"] == "OK"
+    assert 'escrevendo "OK"' in receitas.como_lembranca(r)
+
+
+@pytest.mark.parametrize("valores", [
+    ["Alfa", "Beta"],                    # muda de linha para linha: é dado
+    ["Alfa"],                            # uma célula só: não dá para saber
+    ["ana@alfa.com", "ana@alfa.com"],    # igual, mas é dado de cliente
+    ["12345678000190", "12345678000190"],
+    [320.5, 320.5],                      # número pode ser valor de alguém
+])
+def test_o_que_pode_ser_dado_de_cliente_nao_e_lembrado(valores):
+    receitas.aprender([giro_com(valores)])
+    assert "valor" not in guardadas()[0]["passos"][0]
 
 
 # --- usar de novo -------------------------------------------------------------

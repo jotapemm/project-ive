@@ -100,8 +100,9 @@ def _escritas(p: plano.Plano) -> list[plano.Passo]:
     return [x for x in p.passos if registry.efeito(x.ferramenta) != "leitura"]
 
 
-def _feito(passo: plano.Passo, giro: Giro) -> bool:
-    """Alguma chamada cumpriu este passo, e a conferência dela bateu?"""
+def _cumpridas(passo: plano.Passo, giro: Giro) -> list[dict]:
+    """As entradas das chamadas que cumpriram este passo e bateram na conferência."""
+    certas = []
     for nome, entrada, saida, erro in giro.chamadas:
         if nome != passo.ferramenta or erro:
             continue
@@ -111,18 +112,38 @@ def _feito(passo: plano.Passo, giro: Giro) -> bool:
         try:
             if (registry.efeito(nome) == "mundo"
                     or plano.cobre(passo, nome, registry.alvo_de(nome, entrada))):
-                return True
+                certas.append(entrada)
         except (KeyError, TypeError, CaminhoRecusado):
             continue
-    return False
+    return certas
+
+
+def _valor_fixo(entradas: list[dict]) -> Optional[str]:
+    """
+    O texto escrito, se foi o MESMO em todas as células: o "OK" de quem confere.
+
+    Se muda de linha para linha é dado, e dado não entra na receita. O que
+    tem cara de documento, e-mail ou valor também não, nem repetido.
+    """
+    valores = [c.get("valor") for e in entradas for c in e.get("celulas") or []]
+    if len(valores) < 2 or len(set(valores)) != 1 or not isinstance(valores[0], str):
+        return None
+    valor = valores[0]
+    return valor if len(valor) <= 40 and com_lacunas(valor) == valor else None
 
 
 # --- guardar -------------------------------------------------------------------
 
-def _passos(p: plano.Plano) -> list[dict]:
-    return [{"descricao": com_lacunas(x.descricao), "ferramenta": x.ferramenta,
+def _passos(giro: Giro) -> list[dict]:
+    passos = []
+    for x in giro.plano.passos:
+        p = {"descricao": com_lacunas(x.descricao), "ferramenta": x.ferramenta,
              "alvo": com_lacunas(x.alvo), "faixa": _faixa_com_lacuna(x.faixa)}
-            for x in p.passos]
+        valor = _valor_fixo(_cumpridas(x, giro))
+        if valor:
+            p["valor"] = valor
+        passos.append(p)
+    return passos
 
 
 def _chave(p: plano.Plano) -> str:
@@ -146,7 +167,7 @@ def _ler(caminho) -> Optional[dict]:
         r = json.loads(caminho.read_text(encoding="utf-8"))
         certa = (all(isinstance(r[c], list) for c in ("pedidos", "passos", "giros"))
                  and all(isinstance(r[c], int) for c in ("acertos", "erros"))
-                 and all(set(p) == {"descricao", "ferramenta", "alvo", "faixa"}
+                 and all(set(p) - {"valor"} == {"descricao", "ferramenta", "alvo", "faixa"}
                          for p in r["passos"]))
         return r if certa else None
     except FileNotFoundError:
@@ -179,7 +200,7 @@ def aprender(giros: list[Giro]) -> None:
         pedidos += [p for p in giro.pedidos if not eh_reclamacao(p)]
         if not _escritas(giro.plano):
             continue
-        certo = not giro.reclamou and all(_feito(p, giro) for p in _escritas(giro.plano))
+        certo = not giro.reclamou and all(_cumpridas(p, giro) for p in _escritas(giro.plano))
         if not certo and not giro.reclamou:
             continue  # parado ou pela metade: não diz nada, nem bem nem mal
 
@@ -192,7 +213,7 @@ def aprender(giros: list[Giro]) -> None:
                 r = {"pedidos": [], "passos": [], "acertos": 0, "erros": 0, "giros": []}
             if certo:
                 r["acertos"] += 1
-                r["passos"] = _passos(giro.plano)
+                r["passos"] = _passos(giro)
                 novos = [com_lacunas(so_o_pedido(p)).strip()[:300] for p in pedidos]
                 r["pedidos"] = list(dict.fromkeys(r["pedidos"] + novos))[-10:]
                 pedidos = []
@@ -238,6 +259,7 @@ def como_lembranca(r: dict) -> str:
         f"{i}. {p['ferramenta']}"
         + (f" em {p['alvo']}" if p["alvo"] else "")
         + (f", faixa {p['faixa']}" if p["faixa"] else "")
+        + (f', escrevendo "{p["valor"]}"' if p.get("valor") else "")
         + f": {p['descricao']}"
         for i, p in enumerate(r["passos"], 1)
     ]
