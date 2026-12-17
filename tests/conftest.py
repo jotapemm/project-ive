@@ -92,6 +92,12 @@ class MotorRoteiro(MotorNuvem):
         return self._respostas.pop(0)
 
 
+@pytest.fixture(autouse=True)
+def memoria_descartavel(monkeypatch, tmp_path):
+    """Em todo teste: o que a IVE aprendeu de verdade não entra nem é tocado."""
+    monkeypatch.setattr("ive.config.MEMORIA", tmp_path / "memoria")
+
+
 @pytest.fixture
 def roteiro(monkeypatch, tmp_path):
     """
