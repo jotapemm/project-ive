@@ -22,6 +22,7 @@ log (ive/logdb.py), com cada turno marcado com o id da sessão.
 """
 
 import itertools
+import logging
 import os
 import threading
 import time
@@ -30,11 +31,13 @@ from dataclasses import asdict, dataclass
 from pathlib import PureWindowsPath
 from typing import Iterable, Optional
 
-from . import config, loop, plano
+from . import config, loop, plano, receitas
 from .aprovacao import Decisao, DecisaoPlano, Pedido
 from .motores import ErroDeMotor
 from .seguranca import EXTENSOES_PERMITIDAS
 from .tools import excel
+
+_log = logging.getLogger(__name__)
 
 ESTADOS = ("pronta", "rodando", "esperando_voce", "encerrada")
 
@@ -215,8 +218,15 @@ class Sessao:
     def encerrar(self) -> None:
         self.parar()
         with self._cond:
-            if self._estado != "encerrada":
-                self._mudar_estado("encerrada")
+            if self._estado == "encerrada":
+                return
+            self._mudar_estado("encerrada")
+        # Só agora: a correção pode vir até a última mensagem.
+        try:
+            receitas.aprender(list(self._tarefa.giros))
+        except Exception:  # noqa: BLE001
+            # Deixar de aprender é ruim; deixar de encerrar seria pior.
+            _log.exception("A sessão %s encerrou sem aprender", self.id)
 
     # --- anexos ------------------------------------------------------------
 
