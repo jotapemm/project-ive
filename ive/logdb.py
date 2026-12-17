@@ -215,6 +215,48 @@ def passado() -> list[dict]:
         return linhas
 
 
+def tudo() -> list[dict]:
+    """
+    Cada pedido com TODO o texto guardado dele junto, inclusive o que está em
+    andamento. É para o suporte achar quem cita um cliente (ive/memoria.py).
+    """
+    with _conectar() as con:
+        linhas = {r["id"]: dict(r) for r in con.execute(
+            "SELECT id, iniciada_em, pedido, resposta, usuario, sessao "
+            "FROM execucoes ORDER BY id")}
+        textos = {i: [e["pedido"], e["resposta"], e["usuario"]]
+                  for i, e in linhas.items()}
+        for consulta in (
+            "SELECT execucao_id, entrada, saida, erro FROM chamadas",
+            "SELECT execucao_id, resumo, motivo, dados FROM decisoes",
+        ):
+            for r in con.execute(consulta):
+                if r["execucao_id"] in textos:
+                    textos[r["execucao_id"]] += list(r)[1:]
+    return [e | {"texto": "\n".join(t for t in textos[i] if t)}
+            for i, e in linhas.items()]
+
+
+def apagar(ids: list[int]) -> None:
+    """
+    Apaga estes pedidos de verdade, sem deixar o texto no arquivo.
+
+    O DELETE comum só marca o espaço como livre. secure_delete escreve zeros
+    por cima, e o VACUUM refaz o arquivo sem os buracos.
+    """
+    con = _conectar()
+    try:
+        con.execute("PRAGMA secure_delete = ON")
+        with con:  # tudo ou nada: se falhar no meio, volta
+            for tabela, coluna in (("chamadas", "execucao_id"),
+                                   ("decisoes", "execucao_id"), ("execucoes", "id")):
+                con.executemany(f"DELETE FROM {tabela} WHERE {coluna}=?",
+                                [(i,) for i in ids])
+        con.execute("VACUUM")
+    finally:
+        con.close()
+
+
 def detalhe(execucao_id: int) -> Optional[dict]:
     """
     Uma execução com todas as chamadas de ferramenta que ela fez.

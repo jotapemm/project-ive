@@ -489,6 +489,7 @@ existe um modo que aprove sozinho, e é de propósito.
 │   │   ├── base.py          o contrato Motor
 │   │   ├── nuvem.py         Anthropic
 │   │   └── local.py         Ollama
+│   ├── memoria.py           suporte: ver, apagar e esquecer um cliente (LGPD)
 │   ├── receitas.py          o que já deu certo, guardado para repetir
 │   ├── texto.py             comparar texto sem acento nem palavra vazia
 │   └── tools/
@@ -580,9 +581,8 @@ ainda mais.
       (nome / e-mail / PDF anexo / valor), o humano confere e clica. Só então dispara.
 - [x] **Voz** — falar (síntese do Windows) e ouvir (Whisper local,
       push-to-talk). Camada de fora: o `loop.py` não mudou uma linha.
-- [ ] **Memória** — transformar o `logdb` em memória de verdade: recuperação
-      semântica e consolidação. É a versão viável da tese de aprendizado contínuo,
-      e não precisa de GPU nem de treinar modelo.
+- [x] **Memória** — busca em conversas antigas, e receitas do que já deu certo,
+      montadas sem modelo. Suporte e LGPD: `python -m ive.memoria --help`.
 - [x] **Piper** — voz neural local, 6x mais rápida que tempo real na CPU.
 - [ ] **Voz própria** — clonagem (XTTS-v2 / F5-TTS) para uma voz que seja
       só do IVE. Roda, mas é lento demais sem GPU; fica para quando houver.
