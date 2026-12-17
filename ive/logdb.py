@@ -1,11 +1,10 @@
 """
-Log de auditoria.
+Log de auditoria, e a fonte da memória da IVE.
 
-O modelo não guarda nada entre execuções — isso é escolha de projeto.
-Mas o SISTEMA guarda tudo. São coisas diferentes:
-
-    memória da IA  = contexto que contamina a próxima tarefa   (não queremos)
-    log de auditoria = registro de o que foi feito, por quem   (obrigatório)
+Tudo o que passa por ela é guardado, sempre e sem perguntar. Mas nada volta
+sozinho: uma conversa nova começa limpa, e o passado só entra quando o modelo
+vai buscar (ive/tools/historico.py). Despejar o histórico em toda conversa
+contaminaria uma tarefa com a outra.
 
 Sem isso você não responde "esse boleto foi enviado pra quem?" daqui a 3 meses.
 """
@@ -191,6 +190,29 @@ def historico(limite: int = 20) -> list:
             "tokens_in, tokens_out FROM execucoes "
             "ORDER BY id DESC LIMIT ?", (limite,)
         )]
+
+
+def passado() -> list[dict]:
+    """
+    Tudo o que já terminou, do mais novo ao mais velho, com o que foi lido e
+    decidido. A execução em andamento fica de fora: é a própria pergunta.
+
+    Lê o banco inteiro a cada busca. Com uma empresa por instalação dá conta;
+    se um dia pesar, o caminho é um índice de texto (FTS5) aqui dentro.
+    """
+    with _conectar() as con:
+        linhas = [dict(r) | {"chamadas": [], "decisoes": []} for r in con.execute(
+            "SELECT id, iniciada_em, pedido, resposta, status FROM execucoes "
+            "WHERE status <> 'em_andamento' ORDER BY iniciada_em DESC, id DESC"
+        )]
+        por_id = {e["id"]: e for e in linhas}
+        for tabela, colunas in (("chamadas", "ferramenta, entrada, saida"),
+                                ("decisoes", "resumo, aprovado, motivo")):
+            for r in con.execute(
+                    f"SELECT execucao_id, {colunas} FROM {tabela} ORDER BY id"):
+                if r["execucao_id"] in por_id:
+                    por_id[r["execucao_id"]][tabela].append(dict(r))
+        return linhas
 
 
 def detalhe(execucao_id: int) -> Optional[dict]:
