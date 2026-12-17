@@ -491,6 +491,7 @@ existe um modo que aprove sozinho, e é de propósito.
 │   │   └── local.py         Ollama
 │   └── tools/
 │       ├── planilha.py      ler_planilha, inspecionar_coluna, filtrar_planilha
+│       ├── historico.py     consultar_historico, a busca no que já passou pela IVE
 │       └── arquivos.py      listar_arquivos, extrair_texto_pdf, extrair_cnpj_do_pdf
 ├── ui/                      interface React + TypeScript (Vite)
 │   ├── src/api.ts           cliente tipado — o React Native reaproveita inteiro
