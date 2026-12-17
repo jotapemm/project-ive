@@ -4,6 +4,8 @@ __pycache__/
 .venv/
 venv/
 logs/*.sqlite3
+# O que a IVE aprendeu com a empresa: é dela, e nunca vai pro git.
+memoria/
 dados/*
 !dados/.gitkeep
 !dados/clientes_agosto.xlsx

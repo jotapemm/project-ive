@@ -93,6 +93,9 @@ MAX_ANEXO_MB = int(os.getenv("IVE_MAX_ANEXO_MB", "25"))
 DADOS = Path(os.getenv("IVE_DADOS", RAIZ / "dados")).resolve()
 LOGS = Path(os.getenv("IVE_LOGS", RAIZ / "logs")).resolve()
 BANCO = LOGS / "ive.sqlite3"
+# O que a IVE aprendeu (ive/receitas.py). Fora de DADOS: não é arquivo de
+# cliente, e o modelo não pode abrir nem escrever aqui por ferramenta nenhuma.
+MEMORIA = Path(os.getenv("IVE_MEMORIA", RAIZ / "memoria")).resolve()
 
 DADOS.mkdir(parents=True, exist_ok=True)
 LOGS.mkdir(parents=True, exist_ok=True)
@@ -112,6 +115,8 @@ Como você funciona:
 - Se a ferramenta que você precisa não está no cardápio, diga isso claramente
   em vez de inventar um jeito de contornar.
 - Dentro de uma conversa você lembra do que já foi dito e feito.
+- O que foi dito ou feito em OUTRA conversa você busca com consultar_historico,
+  e responde com a data. Se não achar, diga que não achou.
 
 Como você planeja:
 - Conversa e leitura você responde direto, sem plano.

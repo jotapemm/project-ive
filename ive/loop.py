@@ -24,7 +24,7 @@ import threading
 import time
 from typing import Any, Callable, Optional
 
-from . import aprovacao, config, logdb, motores, plano, registry
+from . import aprovacao, config, logdb, motores, plano, receitas, registry
 from .motores import Chamada, ErroDeMotor
 from .seguranca import CaminhoRecusado
 from . import tools  # noqa: F401  (import registra as ferramentas)
@@ -100,6 +100,11 @@ class Tarefa:
         self.modo: Optional[str] = None
         self._aprovados: set[int] = set()  # passos já confirmados (passo a passo)
 
+        # O que a conversa ensina. Quem usa, no fim, é a Sessao.
+        self.giros: list[receitas.Giro] = []
+        self._falas: list[str] = []          # desde o último plano aprovado
+        self._lembradas: set[str] = set()    # receita não se repete na conversa
+
     # --- um turno --------------------------------------------------------
 
     def turno(self, texto: str) -> dict:
@@ -108,8 +113,16 @@ class Tarefa:
         execucao_id = logdb.abrir_execucao(texto, self.usuario,
                                            cerebro.descricao, sessao=self.sessao)
 
+        # Só quem foi escrito por gente conta como pedido. A lembrança entra
+        # depois, e só para o modelo.
+        if self.giros and receitas.eh_reclamacao(texto):
+            self.giros[-1].reclamou = True
+        self._falas.append(texto)
+        texto = self._com_lembranca(texto, execucao_id)
+
         # O histórico vive enquanto a conversa viver. Acabou a sessão,
-        # some — a memória entre conversas é outra história (fase 3).
+        # some da conversa. O que ficou no log ela busca com
+        # consultar_historico.
         if self._historico is None:
             self._historico = cerebro.abrir(texto)
         else:
@@ -230,6 +243,27 @@ class Tarefa:
                                   contas["cache_criacao"], contas["cache_leitura"])
             raise
 
+    def _com_lembranca(self, texto: str, execucao_id: int) -> str:
+        """
+        Põe junto do pedido a receita de um trabalho parecido, se houver.
+
+        Vai pronta, e não como ferramenta que o modelo chamaria: no motor
+        local cada ida a mais custa dezenas de segundos. E só em sessão,
+        que é onde há quem aprove um plano.
+        """
+        if not self.sessao:
+            return texto
+        receita = receitas.procurar(texto)
+        if receita is None:
+            return texto
+        lembranca = receitas.como_lembranca(receita)
+        if lembranca in self._lembradas:
+            return texto
+        self._lembradas.add(lembranca)
+        # No log, para dar para responder "de onde ela tirou isso?".
+        logdb.registrar_chamada(execucao_id, "(receita)", {}, lembranca)
+        return f"{texto}\n\n{lembranca}"
+
     # --- uma chamada -----------------------------------------------------
 
     def _atender(self, chamada: Chamada, execucao_id: int) -> tuple[Chamada, Any, bool]:
@@ -253,6 +287,9 @@ class Tarefa:
                 saida, erro = self._executar(chamada)
                 if erro:
                     self._aviso(f"    ✗ {erro}")
+
+        if self.plano is not None and self.giros and chamada.nome != plano.NOME:
+            self.giros[-1].chamadas.append((chamada.nome, chamada.entrada, saida, erro))
 
         ms = int((time.time() - inicio) * 1000)
         logdb.registrar_chamada(execucao_id, chamada.nome, chamada.entrada,
@@ -290,6 +327,8 @@ class Tarefa:
                 motivo=motivo or "não informado")}, None
 
         self._trocar_contrato(proposto, d.modo)
+        self.giros.append(receitas.Giro(self._falas, proposto))
+        self._falas = []
         return {"resultado": PLANO_APROVADO[d.modo]}, None
 
     def _trocar_contrato(self, novo: Optional[plano.Plano], modo: Optional[str]) -> None:
