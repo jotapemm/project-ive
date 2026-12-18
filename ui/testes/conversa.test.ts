@@ -5,11 +5,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Evento, Pergunta, Plano } from "../src/api.ts";
-import { aplicar, cabeNaIlha, estacoes, pendenteDe, VAZIA, type Conversa } from "../src/conversa.ts";
+import { aplicar, cabeNaIlha, estacoes, fazendo, pendenteDe, VAZIA, type Conversa } from "../src/conversa.ts";
 
-type SemNumero = Evento extends infer E ? (E extends Evento ? Omit<E, "n"> : never) : never;
+type SemNumero = Evento extends infer E ? (E extends Evento ? Omit<E, "n" | "t"> : never) : never;
 const tocar = (...es: SemNumero[]): Conversa =>
-  es.reduce((c, e, n) => aplicar(c, { n, ...e } as Evento), VAZIA);
+  es.reduce((c, e, n) => aplicar(c, { n, t: 100 + n, ...e } as Evento), VAZIA);
 
 const passo = (numero: number, ferramenta = "ler_planilha") =>
   ({ numero, descricao: `passo ${numero}`, ferramenta, alvo: "a.xlsx", faixa: "", reversivel: true });
@@ -26,7 +26,7 @@ test("um turno simples, do pedido à resposta", () => {
   assert.equal(c.rodando, true);
   assert.deepEqual(c.mensagens, [{ tipo: "voce", texto: "oi" }]);
   const fim = [resposta(), { tipo: "estado", estado: "pronta" } as SemNumero]
-    .reduce((x, e, i) => aplicar(x, { n: 2 + i, ...e } as Evento), c);
+    .reduce((x, e, i) => aplicar(x, { n: 2 + i, t: 102 + i, ...e } as Evento), c);
   assert.equal(fim.rodando, false);
   assert.equal(fim.mensagens.at(-1)!.tipo, "ive");
 });
@@ -39,7 +39,7 @@ test("chegar depois dá na mesma: ler do zero ou acompanhar ao vivo", () => {
   ];
   const aoVivo = tocar(...todos);
   // reconectou e recebeu tudo de novo: evento já visto não conta duas vezes
-  const repetido = todos.reduce((c, e, n) => aplicar(c, { n, ...e } as Evento), aoVivo);
+  const repetido = todos.reduce((c, e, n) => aplicar(c, { n, t: 100 + n, ...e } as Evento), aoVivo);
   assert.deepEqual(repetido, aoVivo);
   assert.equal(aoVivo.mensagens.length, 2); // o pedido e UM cartão, já com os botões
 });
@@ -47,23 +47,23 @@ test("chegar depois dá na mesma: ler do zero ou acompanhar ao vivo", () => {
 test("respondida na outra tela, a pergunta some desta", () => {
   const c = tocar({ tipo: "plano", plano: plano(2) }, { tipo: "pergunta", pergunta: pergunta() });
   assert.equal(pendenteDe(c.mensagens)?.pergunta?.id, 1);
-  const d = aplicar(c, { n: 2, tipo: "pergunta_respondida", id: 1, aprovado: true });
+  const d = aplicar(c, { n: 2, t: 2, tipo: "pergunta_respondida", id: 1, aprovado: true });
   assert.equal(pendenteDe(d.mensagens), undefined);
 });
 
 test("as estações andam com as ferramentas, e só depois do sim", () => {
   const antes = tocar({ tipo: "plano", plano: plano(3) }, { tipo: "pergunta", pergunta: pergunta({ plano: plano(3) }) });
   assert.deepEqual(estacoes(antes), []);
-  let c = aplicar(antes, { n: 2, tipo: "pergunta_respondida", id: 1, aprovado: true });
+  let c = aplicar(antes, { n: 2, t: 2, tipo: "pergunta_respondida", id: 1, aprovado: true });
   assert.deepEqual(estacoes(c), ["depois", "depois", "depois"]);
-  c = aplicar(c, { n: 3, tipo: "ferramenta", nome: "ler_planilha", fase: "comecou", passo: 1 });
+  c = aplicar(c, { n: 3, t: 3, tipo: "ferramenta", nome: "ler_planilha", fase: "comecou", passo: 1 });
   assert.deepEqual(estacoes(c), ["agora", "depois", "depois"]);
-  c = aplicar(c, { n: 4, tipo: "ferramenta", nome: "ler_planilha", fase: "terminou", passo: 1 });
+  c = aplicar(c, { n: 4, t: 4, tipo: "ferramenta", nome: "ler_planilha", fase: "terminou", passo: 1 });
   assert.deepEqual(estacoes(c), ["feito", "depois", "depois"]);
   // ferramenta fora do plano (uma leitura a mais) não mexe nas estações
-  c = aplicar(c, { n: 5, tipo: "ferramenta", nome: "x", fase: "comecou", passo: null });
+  c = aplicar(c, { n: 5, t: 5, tipo: "ferramenta", nome: "x", fase: "comecou", passo: null });
   assert.deepEqual(estacoes(c), ["feito", "depois", "depois"]);
-  assert.equal(c.ferramenta, true);
+  assert.equal(c.usando?.nome, "x");
 });
 
 test("plano recusado não vira linha de estações", () => {
@@ -91,4 +91,29 @@ test("na ilha só se aprova o que dá para ler nela", () => {
   assert.equal(cabeNaIlha(pergunta({ categoria: "passo", plano: null, passo: passo(1) })), true);
   assert.equal(cabeNaIlha(pergunta({ categoria: "mundo", plano: null })), true);
   assert.equal(cabeNaIlha(pergunta({ categoria: "fora_do_plano", plano: null })), false);
+});
+
+test("diz o que está fazendo: o passo do plano, ou a ferramenta, e a conta se houver", () => {
+  const usar = { tipo: "ferramenta", nome: "preparar_envios", fase: "comecou", passo: null } as SemNumero;
+  let c = tocar({ tipo: "pedido", texto: "x" }, usar);
+  assert.deepEqual(fazendo(c), { texto: "Montando a tabela de envios", conta: null });
+  c = aplicar(c, { n: 2, t: 2, tipo: "andamento", feitos: 9, total: 13, oque: "boletos conferidos" });
+  assert.equal(fazendo(c).conta, "9 de 13 boletos conferidos");
+  c = aplicar(c, { n: 3, t: 3, tipo: "ferramenta", nome: "preparar_envios", fase: "terminou", passo: null });
+  assert.deepEqual(fazendo(c), { texto: null, conta: null });
+});
+
+test("a tabela fica até a próxima, mesmo com outro pedido no meio", () => {
+  const c = tocar({ tipo: "dados", nome: "preparar_envios", resultado: { a: 1 } }, { tipo: "pedido", texto: "oi" });
+  assert.deepEqual(c.dados, { n: 0, nome: "preparar_envios", resultado: { a: 1 } });
+});
+
+test("o terminal conta a história, com a hora de cada linha", () => {
+  const c = tocar({ tipo: "pedido", texto: "lê" }, { tipo: "trilha", texto: "  → ler_planilha({})" },
+    { tipo: "ferramenta", nome: "ler_planilha", fase: "comecou", passo: null },
+    { tipo: "ferramenta", nome: "ler_planilha", fase: "terminou", passo: null },
+    { tipo: "trilha", texto: "    ✗ não existe" }, resposta());
+  assert.deepEqual(c.terminal.map((l) => [l.tipo, l.texto]), [["pedido", "lê"], ["chamada", "ler_planilha({})"],
+    ["nota", "pronto em 1,0 s"], ["erro", "não existe"], ["resposta", "Feito."]]);
+  assert.equal(c.terminal[0].t, 100);
 });
