@@ -11,7 +11,8 @@ O desenho, em três peças:
     thread    o turno roda numa thread separada; quando precisa da pessoa,
               ela dorme esperando a resposta (ou o PARAR)
     eventos   tudo o que acontece vira um evento numerado numa lista: a
-              trilha, o plano, a pergunta, a resposta. A tela lê a lista
+              trilha, o plano, a pergunta, a ferramenta em uso, a resposta.
+              A tela lê a lista
               pelo número (ver /sessoes/{id}/eventos, que é SSE)
     cadeado   uma Condition protege estado, eventos e a pergunta pendente.
               Quem espera (a thread, o SSE) dorme nela; quem muda acorda
@@ -93,6 +94,8 @@ class Sessao:
             decidir_plano=self._decidir_plano,
             ao_vivo=lambda t: self._emitir({"tipo": "trilha", "texto": t}),
             ao_plano=lambda p: self._emitir({"tipo": "plano", "plano": p.para_dict()}),
+            ao_usar=lambda nome, fase: self._emitir(
+                {"tipo": "ferramenta", "nome": nome, "fase": fase}),
             parar=self._parar,
             sessao=self.id,
         )
