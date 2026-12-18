@@ -108,6 +108,28 @@ peça, não o sistema.
 
 ---
 
+## Envios do financeiro
+
+*"Prepara a compensação de dezembro"* devolve uma tabela: cada cliente da aba
+do mês na planilha de controle, o boleto achado na pasta do servidor, valor,
+vencimento, e-mail e a situação (`pronto`, `pix`, `sem_email`, `sem_boleto`,
+`boleto_ilegivel`, `boleto_repetido`, `valor_diferente`,
+`vencimento_diferente`). Boleto do mês que não casa com ninguém aparece à parte.
+
+- **Só lê.** Nada é movido nem gravado na pasta ou na planilha.
+- O boleto é achado pelo **começo do nome** (`BOL HC122026 - ...`): a pasta do
+  mês não tem ano, e `BAIXA BOL ...` / `NFS BOL ...` não são o boleto.
+- Quem diz de que cliente ele é é o **CNPJ impresso no PDF**, não a pasta.
+- Valor e vencimento saem da **linha digitável** (`ive/boleto.py`), por conta.
+- O modelo só escolhe a rotina e o mês (`preparar_envios`). Planilha, pasta e
+  colunas ficam em `empresa/envios.json`, fora do git — copie
+  `empresa/envios.exemplo.json` e preencha.
+
+Rascunho no Outlook é a próxima etapa. Desenho em
+[`docs/superpowers/specs/2026-12-18-envios-financeiro-design.md`](docs/superpowers/specs/2026-12-18-envios-financeiro-design.md).
+
+---
+
 ## Os dois motores
 
 ```powershell

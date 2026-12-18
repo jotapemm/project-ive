@@ -1,0 +1,18 @@
+{
+  "rotinas": {
+    "compensacao": {
+      "descricao": "Honorários de compensação e restituição",
+      "planilha": "C:/caminho/para/CONTROLE - FINANCEIRO.xlsx",
+      "aba": "{MES}",
+      "pasta_boletos": "Z:/caminho/para/a/pasta/dos/boletos",
+      "codigo": "BOL HC{mm}{aaaa}",
+      "colunas": {
+        "cliente": "CLIENTE",
+        "documento": "CNPJ",
+        "valor": "R$ BOLETO",
+        "vencimento": "VENC",
+        "email": "EMAIL"
+      }
+    }
+  }
+}

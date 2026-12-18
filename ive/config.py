@@ -97,6 +97,11 @@ BANCO = LOGS / "ive.sqlite3"
 # cliente, e o modelo não pode abrir nem escrever aqui por ferramenta nenhuma.
 MEMORIA = Path(os.getenv("IVE_MEMORIA", RAIZ / "memoria")).resolve()
 
+# As rotinas de envio de cada empresa (ive/envios.py): planilha, pasta dos
+# boletos e colunas. Escrita por uma pessoa, nunca pelo modelo — ele só
+# escolhe a rotina pelo nome. Fica fora do git: tem caminhos do servidor.
+ENVIOS = Path(os.getenv("IVE_ENVIOS", RAIZ / "empresa" / "envios.json")).resolve()
+
 DADOS.mkdir(parents=True, exist_ok=True)
 LOGS.mkdir(parents=True, exist_ok=True)
 
