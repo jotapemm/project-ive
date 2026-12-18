@@ -30,7 +30,7 @@ export type AoResponder = (
 export const MODOS: Record<api.Modo, { nome: string; ajuda: string }> = {
   automatico: {
     nome: "Acompanhar",
-    ajuda: "Você aprova o plano, e a IVE segue. Se sair dele, ela para e pergunta.",
+    ajuda: "Você aprova o plano, e a iVE segue. Se sair dele, ela para e pergunta.",
   },
   passo_a_passo: {
     nome: "Passo a passo",
@@ -193,7 +193,7 @@ export function CartaoPergunta({
       )}
       {categoria === "fora_do_plano" && (
         <p className="entendimento">
-          A IVE quer escrever algo que o plano aprovado não cobre.
+          A iVE quer escrever algo que o plano aprovado não cobre.
         </p>
       )}
       <code className="resumo">{pergunta.resumo}</code>
