@@ -35,6 +35,15 @@ import { Recepcao } from "./Recepcao";
 import { Entrada } from "./Entrada";
 
 const CHAVE_MODO = "ive-modo";
+const CHAVE_CONVERSA = "ive-so-conversa";
+
+function carregarConversa(): boolean {
+  try {
+    return localStorage.getItem(CHAVE_CONVERSA) === "1";
+  } catch {
+    return false;
+  }
+}
 
 function carregarModo(): api.Modo {
   try {
@@ -105,6 +114,7 @@ export default function App() {
   const [escolhido, setEscolhido] = useState<api.Modelo | null>(null);
   const modelo = modeloDaVez(saude, escolhido);
   const [modo, setModo] = useState(carregarModo);
+  const [soConversa, setSoConversa] = useState(carregarConversa);
   const [nome, setNome] = useState(pessoa.carregar);
   // O que a IVE está fazendo agora: aparece dentro do balão em andamento.
   const [trilha, setTrilha] = useState<string[]>([]);
@@ -303,7 +313,7 @@ export default function App() {
     setTrilha([]);
     setRascunho(""); // já foi: não pode voltar para a caixa depois da voz
     try {
-      const [id] = await naSessao((id) => api.mandarMensagem(id, texto));
+      const [id] = await naSessao((id) => api.mandarMensagem(id, texto, soConversa));
       setAnexos([]); // foram junto com esta mensagem
       ouvir(id);
     } catch (e) {
@@ -438,6 +448,15 @@ export default function App() {
       });
   }
 
+  function trocarConversa(ligado: boolean) {
+    setSoConversa(ligado);
+    try {
+      localStorage.setItem(CHAVE_CONVERSA, ligado ? "1" : "0");
+    } catch {
+      /* modo privado: vale só até fechar a aba */
+    }
+  }
+
   const trocarNome = (n: string) => setNome(pessoa.guardar(n));
 
   /*
@@ -501,6 +520,8 @@ export default function App() {
                 aoAbrirModelos={() => buscarSaude().catch(() => {})}
                 aoTrocarModelo={trocarModelo}
                 aoTrocarModo={trocarModo}
+                soConversa={soConversa}
+                aoTrocarConversa={trocarConversa}
                 aoEnviar={enviar}
                 aoComando={comando}
                 aoAnexar={anexarArquivos}
@@ -1011,6 +1032,7 @@ function Balao({
           {m.meta.motor} · {m.meta.status} · {m.meta.passos} chamada(s) ·{" "}
           {m.meta.tokens_in}↑ {m.meta.tokens_out}↓
           {m.meta.cache_leitura > 0 && ` · ${m.meta.cache_leitura} do cache`}
+          {m.meta.conversa && " · só conversa"}
         </span>
         {m.texto.trim() && (
           <button

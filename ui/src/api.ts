@@ -71,6 +71,8 @@ export type Resultado = {
   tokens_out: number;
   cache_criacao: number;
   cache_leitura: number;
+  /** Respondeu sem ferramenta nenhuma (botão "Só conversa" ou o porteiro). */
+  conversa: boolean;
   trilha: string[];
 };
 
@@ -261,10 +263,14 @@ export const criarSessao = (modelo?: Modelo | null) =>
   });
 
 /** Volta na hora (202). O que a IVE faz chega pelo ouvirSessao. */
-export const mandarMensagem = (id: string, texto: string) =>
+/**
+ * conversa=true: a IVE responde e interpreta sem ferramenta nenhuma.
+ * false não desliga a conversa — deixa o porteiro decidir. Ver ive/conversa.py.
+ */
+export const mandarMensagem = (id: string, texto: string, conversa = false) =>
   pedir<void>(`/sessoes/${id}/mensagens`, {
     method: "POST",
-    body: JSON.stringify({ texto }),
+    body: JSON.stringify({ texto, conversa }),
   });
 
 export const responder = (
