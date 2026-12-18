@@ -20,7 +20,7 @@ import * as api from "./api";
 import { porExtenso } from "./atalho";
 import type { Ajustes, Casca } from "./casca";
 import { useElastico } from "./elastico";
-import { cabeNaIlha, estacoes, pendenteDe } from "./conversa";
+import { cabeNaIlha, estacoes, fazendo, pendenteDe } from "./conversa";
 import { criarEscuta } from "./escuta";
 import * as escolha from "./escolha";
 import { expressaoDe, tempo } from "./expressao";
@@ -34,6 +34,7 @@ import { estadoPorExtenso, useCronometro } from "./Presenca";
 import { Rosto } from "./Rosto";
 import { useSessao } from "./sessao";
 import { Traco } from "./Traco";
+import { pendencias, tabelaDe } from "./dados.ts";
 import { resumo, vistaDe } from "./vista";
 import * as voz from "./voz";
 import "./ilha.css";
@@ -112,10 +113,12 @@ export function Faixa({ casca }: { casca: Casca }) {
     novidade: novidade?.tipo ?? null,
   });
   const dormindo = useDormindo(s.rodando || ouvindo);
+  const agora = fazendo(s);
+  const faltam = s.dados ? pendencias(tabelaDe(s.dados.nome, s.dados.resultado)) : 0;
   const expressao = expressaoDe({
     ouvindo, pergunta: pergunta?.categoria ?? null, problema: novidade?.tipo === "erro",
-    fechou: s.fechou, falando, rodando: s.rodando || mic.estado === "ouvindo",
-    ferramenta: s.ferramenta, dormindo,
+    lembrou: s.lembrou, fechou: s.fechou, pendencias: faltam, falando, rodando: s.rodando || mic.estado === "ouvindo",
+    ferramenta: !!s.usando, dormindo,
   });
   const trabalhando = s.rodando && !pergunta;
   const segundos = useCronometro(trabalhando);
@@ -334,9 +337,9 @@ export function Faixa({ casca }: { casca: Casca }) {
             <>
               <Estacoes s={s} />
               <p role="status" className="frase">
-                {s.plano?.passos.find((p) => p.numero === s.plano!.agora)?.descricao
-                  ?? estadoPorExtenso(expressao, segundos, modelo?.motor === "local")}
+                {estadoPorExtenso(expressao, { segundos, local: modelo?.motor === "local", fazendo: agora.texto })}
               </p>
+              {s.andamento && <span className="conta">{s.andamento.feitos}/{s.andamento.total}</span>}
               {segundos >= 3 && <time aria-hidden>{tempo(segundos)}</time>}
               <button onClick={s.parar}>Parar</button>
             </>

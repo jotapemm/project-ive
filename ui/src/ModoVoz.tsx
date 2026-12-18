@@ -28,10 +28,13 @@ const ocupado = (alvo: EventTarget | null) =>
   alvo instanceof Element && !!alvo.closest("button, textarea, input, select, a");
 
 export function ModoVoz({
-  momento, local, dito, resposta, erro, cartao, aoDizer, aoCalar, aoParar, aoSair,
+  momento, local, fazendo, conta, dito, resposta, erro, cartao, aoDizer, aoCalar, aoParar, aoSair,
 }: {
   momento: Omit<Momento, "ouvindo">;
   local: boolean;
+  /** O que ela está fazendo, e a conta, se houver. Ver Presenca.tsx. */
+  fazendo: string | null;
+  conta: string | null;
   /** A última fala da pessoa, e o que a IVE respondeu a ela. */
   dito?: string;
   resposta?: string;
@@ -81,7 +84,7 @@ export function ModoVoz({
   const segundos = useCronometro(trabalhando);
 
   const frase = estado === "ouvindo" ? "Entendendo"
-    : estadoPorExtenso(expressao, segundos, local) || (dito ? "" : suportado ? "Pode falar" : "Sem microfone");
+    : estadoPorExtenso(expressao, { segundos, local, fazendo, pendencias: momento.pendencias }) || (dito ? "" : suportado ? "Pode falar" : "Sem microfone");
   const problema = erroMic ?? erro;
 
   return (
@@ -101,6 +104,7 @@ export function ModoVoz({
         <Rosto expressao={expressao} tamanho={cartao ? 96 : 240} volume={nivel} />
 
         {frase && <h1 role="status"><Frase>{frase}</Frase></h1>}
+        {conta && <span className="conta">{conta}</span>}
         {trabalhando && segundos >= 3 && <time aria-hidden>{tempo(segundos)}</time>}
 
         {dito && !ouvindo && <p className="dito">“{dito}”</p>}

@@ -227,13 +227,20 @@ export type ResultadoTurno = Omit<Resultado, "trilha">;
  * `switch (e.tipo)`, o TypeScript estreita o tipo sozinho em cada `case` —
  * dentro de `case "plano"` ele já sabe que existe `e.plano`.
  */
-export type Evento = { n: number } & (
+/** `t` = quando aconteceu, em segundos desde 1970. */
+export type Evento = { n: number; t: number } & (
   | { tipo: "estado"; estado: EstadoSessao }
   | { tipo: "trilha"; texto: string }
   /** O que a pessoa pediu, em qualquer uma das telas. */
   | { tipo: "pedido"; texto: string }
   /** `passo` = o número dele no plano aprovado, se for um deles. */
   | { tipo: "ferramenta"; nome: string; fase: "comecou" | "terminou"; passo: number | null }
+  /** Contado pela ferramenta, e nunca pelo modelo. */
+  | { tipo: "andamento"; feitos: number; total: number; oque: string }
+  /** O resultado inteiro de uma ferramenta de tabela: ver dados.ts. */
+  | { tipo: "dados"; nome: string; resultado: unknown }
+  /** Reconheceu um trabalho que já fez. `texto` = o pedido daquela vez. */
+  | { tipo: "lembrou"; texto: string }
   | { tipo: "plano"; plano: Plano }
   | { tipo: "pergunta"; pergunta: Pergunta }
   | { tipo: "pergunta_respondida"; id: number; aprovado: boolean }
@@ -254,6 +261,30 @@ export const criarSessao = (modelo?: Modelo | null) =>
 /** As conversas vivas no servidor. `eventos` = quantos cada uma já teve. */
 export const sessoesAbertas = () =>
   pedir<{ id: string; estado: EstadoSessao; eventos: number }[]>("/sessoes");
+
+/* --- o registro: conversas antigas, mapa e rotinas ------------------- */
+
+export type ChamadaDoRegistro = {
+  momento: string; ferramenta: string; entrada: string | null; saida: string | null;
+  erro: string | null; ms: number | null;
+};
+export type DecisaoDoRegistro = {
+  momento: string; tipo: string; resumo: string | null; aprovado: number;
+  motivo: string | null; dados: string | null;
+};
+export type TurnoDoRegistro = {
+  id: number; iniciada_em: string; encerrada_em: string | null; pedido: string;
+  resposta: string | null; status: string; modelo: string | null;
+  tokens_in: number; tokens_out: number;
+  chamadas: ChamadaDoRegistro[]; decisoes: DecisaoDoRegistro[];
+};
+export type ConversaNaLista = { sessao: string; titulo: string; quando: string; turnos: number };
+export type Rotina = { nome: string; titulo: string; pedido: string };
+
+export const conversas = () => pedir<ConversaNaLista[]>("/conversas");
+export const conversaDoRegistro = (sessao: string) =>
+  pedir<{ sessao: string; turnos: TurnoDoRegistro[] }>(`/conversas/${sessao}`);
+export const rotinas = () => pedir<Rotina[]>("/rotinas");
 
 /** Volta na hora (202). O que a IVE faz chega pelo ouvirSessao. */
 export const mandarMensagem = (id: string, texto: string) =>

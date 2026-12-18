@@ -226,6 +226,18 @@ def test_a_lembranca_explica_que_o_cabecalho_tambem_conta(roteiro, rascunho_fals
     assert "8 linhas de dados terminam na linha 9" in visto
 
 
+def test_quem_reconhece_o_trabalho_avisa_a_tela(roteiro, rascunho_falso):
+    """É a piscadinha: um evento, uma vez por receita na conversa."""
+    deu_certo(roteiro)
+    roteiro(texto("ok"), texto("ok"))
+    s = sessao.Sessao()
+    for _ in range(2):
+        s.mandar(PEDIDO)
+        s._thread.join(5)
+    assert [e["texto"] for e in s._eventos if e["tipo"] == "lembrou"] == [
+        "marca os conferidos de … na planilha de clientes"]
+
+
 def test_receita_nao_autoriza_nada(roteiro, rascunho_falso):
     deu_certo(roteiro)
     antes = len(rascunho_falso.chamadas)

@@ -49,7 +49,7 @@ export function Caixa({
   aoAnexar,
   aoParar,
   aoEntrarNaVoz,
-  inicial = "",
+  ditado,
 }: {
   modelos: api.Modelo[];
   modelo: api.Modelo | null;
@@ -69,10 +69,13 @@ export function Caixa({
   aoAnexar: (arquivos: File[]) => Promise<number>;
   aoParar: () => void;
   aoEntrarNaVoz: (rascunho: string) => void;
-  /** O que já vem escrito: a pergunta da landing, ou o rascunho de antes da voz. */
-  inicial?: string;
+  /**
+   * Texto que alguém pôs na caixa: a pergunta da landing, o rascunho de antes
+   * da voz, uma rotina. `n` muda a cada vez, para a mesma rotina valer de novo.
+   */
+  ditado: { texto: string; n: number };
 }) {
-  const [texto, setTexto] = useState(inicial);
+  const [texto, setTexto] = useState(ditado.texto);
   const [menu, setMenu] = useState<"mais" | "modelo" | null>(null);
   const [recado, setRecado] = useState("");
   const area = useRef<HTMLTextAreaElement>(null);
@@ -89,12 +92,14 @@ export function Caixa({
    * deixa o cursor no começo da frase, o que é o oposto do esperado.
    */
   useEffect(() => {
-    if (!inicial) return;
+    if (!ditado.texto) return;
+    setTexto(ditado.texto);
     const el = area.current;
     if (!el) return;
     el.focus();
-    el.setSelectionRange(inicial.length, inicial.length);
-  }, [inicial]);
+    // Depois de o React pôr o texto novo no campo.
+    requestAnimationFrame(() => el.setSelectionRange(ditado.texto.length, ditado.texto.length));
+  }, [ditado.n]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // O recado fala dos anexos: quando eles vão embora (enviou, conversa nova,
   // outro modelo), ele vai junto.

@@ -35,7 +35,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel
 
-from . import aprovacao, config, fala, janela, logdb, motores, registry, sessao, voz
+from . import aprovacao, config, envios, fala, janela, logdb, motores, registry, sessao, voz
 from .cracha import Cracha
 from .loop import rodar
 from .motores import ErroDeMotor, local
@@ -467,6 +467,30 @@ def ouvir(audio: UploadFile = File(...)) -> dict:
 @app.get("/historico")
 def historico(limite: int = 20) -> list[dict]:
     return logdb.historico(limite)
+
+
+@app.get("/conversas")
+def conversas() -> list[dict]:
+    """As conversas que já houve, para a barra da tela."""
+    logdb.inicializar()
+    return [{"sessao": c["sessao"], "titulo": sessao.sem_anexos(c["pedido"]),
+             "quando": c["iniciada_em"], "turnos": c["turnos"]} for c in logdb.conversas()]
+
+
+@app.get("/conversas/{sid}")
+def conversa(sid: str) -> dict:
+    """Uma conversa inteira, do registro: serve à de hoje e à de três meses atrás."""
+    logdb.inicializar()
+    turnos = logdb.conversa(sid)
+    if not turnos:
+        raise HTTPException(404, f"Conversa {sid} não está no registro.")
+    return {"sessao": sid,
+            "turnos": [t | {"pedido": sessao.sem_anexos(t["pedido"])} for t in turnos]}
+
+
+@app.get("/rotinas")
+def rotinas() -> list[dict]:
+    return envios.cardapio()
 
 
 @app.get("/execucoes/{execucao_id}")

@@ -8,6 +8,7 @@
 
 import type * as api from "./api";
 import { decidir } from "./cartoes.ts";
+import { nomeDaFerramenta } from "./frases.ts";
 
 export type Mensagem =
   | { tipo: "voce"; texto: string }
@@ -19,13 +20,28 @@ export type Mensagem =
   | { tipo: "plano"; plano: api.Plano; pergunta?: api.Pergunta; decisao?: string; aprovado?: boolean }
   | { tipo: "pergunta"; pergunta: api.Pergunta; decisao?: string };
 
+export type LinhaDoTerminal = {
+  /** Segundos desde 1970. */
+  t: number;
+  tipo: "pedido" | "chamada" | "nota" | "decisao" | "erro" | "resposta";
+  texto: string;
+};
+
 export type Conversa = {
   mensagens: Mensagem[];
   rodando: boolean;
   /** O que ela está fazendo, linha por linha, neste turno. */
   trilha: string[];
-  /** Com uma ferramenta em uso agora. */
-  ferramenta: boolean;
+  /** A ferramenta em uso agora, e desde quando (segundos desde 1970). */
+  usando: { nome: string; desde: number } | null;
+  /** "9 de 13", contado pela ferramenta. Nem toda sabe contar. */
+  andamento: { feitos: number; total: number; oque: string } | null;
+  /** O último resultado em tabela. `n` muda a cada um: é como se sabe que é novo. */
+  dados: { n: number; nome: string; resultado: unknown } | null;
+  /** Tudo o que aconteceu na conversa, linha por linha, para quem acompanha. */
+  terminal: LinhaDoTerminal[];
+  /** Sobe a cada trabalho que ela reconhece: é a piscadinha. */
+  lembradas: number;
   /** O plano aprovado que vale agora, e até onde ele andou. */
   plano: { passos: api.Passo[]; feitos: number[]; agora: number | null } | null;
   /** Sobe a cada trabalho que terminou bem: é o que faz ela sorrir. */
@@ -37,17 +53,42 @@ export type Conversa = {
 };
 
 export const VAZIA: Conversa = {
-  mensagens: [], rodando: false, trilha: [], ferramenta: false, plano: null,
-  terminados: 0, trabalhou: false, proximo: 0,
+  mensagens: [], rodando: false, trilha: [], usando: null, andamento: null, dados: null,
+  terminal: [], lembradas: 0, plano: null, terminados: 0, trabalhou: false, proximo: 0,
 };
 
 /** Um turno acabou, por bem ou por mal. */
 export const descansar = (c: Conversa): Conversa =>
-  ({ ...c, rodando: false, ferramenta: false, trilha: [] });
+  ({ ...c, rodando: false, usando: null, andamento: null, trilha: [] });
+
+/** O evento em uma linha de terminal, ou nada se ele não diz nada de novo. */
+function emLinha(e: api.Evento, c: Conversa): LinhaDoTerminal | null {
+  const linha = (tipo: LinhaDoTerminal["tipo"], texto: string) => ({ t: e.t, tipo, texto });
+  switch (e.tipo) {
+    case "pedido": return linha("pedido", e.texto);
+    case "lembrou": return linha("nota", `lembrou de um trabalho parecido: ${e.texto}`);
+    case "trilha": {
+      const t = e.texto.trim();
+      return t.startsWith("→") ? linha("chamada", t.slice(1).trim())
+        : linha("erro", t.replace(/^[✗⛔]\s*/u, ""));
+    }
+    case "ferramenta":
+      return e.fase === "terminou" && c.usando
+        ? linha("nota", `pronto em ${(e.t - c.usando.desde).toFixed(1).replace(".", ",")} s`) : null;
+    case "pergunta": return linha("nota", "esperando a sua resposta");
+    case "pergunta_respondida": return linha("decisao", e.aprovado ? "aprovado" : "recusado");
+    case "resposta": return linha("resposta", e.resultado.resposta);
+    case "erro": return linha("erro", e.texto);
+    default: return null;
+  }
+}
 
 export function aplicar(antes: Conversa, e: api.Evento): Conversa {
   if (e.n < antes.proximo) return antes; // a reconexão repetiu
-  const c = { ...antes, proximo: e.n + 1 };
+  const linha = emLinha(e, antes);
+  const c = {
+    ...antes, proximo: e.n + 1, terminal: linha ? [...antes.terminal, linha] : antes.terminal,
+  };
   const com = (m: Mensagem): Conversa => ({ ...c, mensagens: [...c.mensagens, m] });
 
   switch (e.tipo) {
@@ -60,7 +101,16 @@ export function aplicar(antes: Conversa, e: api.Evento): Conversa {
       // O plano já chega como cartão: repetir em código só assusta.
       return e.texto.includes("propor_plano(") ? c : { ...c, trilha: [...c.trilha, e.texto] };
     case "ferramenta":
-      return { ...c, ferramenta: e.fase === "comecou", trabalhou: true, plano: andar(c.plano, e) };
+      return {
+        ...c, trabalhou: true, andamento: null, plano: andar(c.plano, e),
+        usando: e.fase === "comecou" ? { nome: e.nome, desde: e.t } : null,
+      };
+    case "andamento":
+      return { ...c, andamento: { feitos: e.feitos, total: e.total, oque: e.oque } };
+    case "dados":
+      return { ...c, dados: { n: e.n, nome: e.nome, resultado: e.resultado } };
+    case "lembrou":
+      return { ...c, lembradas: c.lembradas + 1 };
     case "plano":
       return com({ tipo: "plano", plano: e.plano });
     case "pergunta": {
@@ -123,6 +173,15 @@ export type Estacao = "feito" | "agora" | "depois";
 export function estacoes({ plano }: Pick<Conversa, "plano">): Estacao[] {
   return (plano?.passos ?? []).map((p) =>
     plano!.agora === p.numero ? "agora" : plano!.feitos.includes(p.numero) ? "feito" : "depois");
+}
+
+/** O que ela está fazendo, na língua do escritório, e a conta, se houver uma. */
+export function fazendo({ plano, usando, andamento }: Pick<Conversa, "plano" | "usando" | "andamento">) {
+  const passo = plano?.passos.find((p) => p.numero === plano.agora);
+  return {
+    texto: passo?.descricao ?? (usando ? nomeDaFerramenta(usando.nome) : null),
+    conta: andamento ? `${andamento.feitos} de ${andamento.total} ${andamento.oque}` : null,
+  };
 }
 
 /** Quantos passos a ilha mostra por inteiro. */

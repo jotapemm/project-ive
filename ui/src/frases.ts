@@ -54,6 +54,26 @@ export const ESTADO: Record<Expressao, string> = {
 };
 
 /**
+ * O que ela está fazendo, por ferramenta. Na língua do escritório: o nome da
+ * função só aparece no modo avançado.
+ */
+const FAZENDO: Record<string, string> = {
+  listar_arquivos: "Olhando os arquivos",
+  ler_planilha: "Lendo a planilha",
+  inspecionar_coluna: "Conferindo a coluna",
+  filtrar_planilha: "Filtrando a planilha",
+  extrair_texto_pdf: "Lendo o PDF",
+  extrair_cnpj_do_pdf: "Procurando o CNPJ no PDF",
+  preparar_envios: "Montando a tabela de envios",
+  consultar_historico: "Procurando nas conversas antigas",
+  escrever_celulas: "Escrevendo na planilha",
+  buscar_musica: "Procurando a música",
+  tocar_musica: "Colocando a música",
+};
+export const nomeDaFerramenta = (nome: string): string =>
+  FAZENDO[nome] ?? nome.replaceAll("_", " ").replace(/^./, (l) => l.toUpperCase());
+
+/**
  * O que ela FALA, na conversa por voz, quando para e espera a pessoa. Sempre
  * manda olhar a tela: falar "sim" não aprova nada.
  */

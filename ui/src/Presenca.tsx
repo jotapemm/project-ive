@@ -28,24 +28,38 @@ export function useCronometro(ativo: boolean): number {
 }
 
 /** O que está escrito ao lado do rosto. */
-export function estadoPorExtenso(e: Expressao, segundos: number, local: boolean): string {
+export function estadoPorExtenso(
+  e: Expressao,
+  { segundos, local, fazendo = null, pendencias = 0 }: {
+    segundos: number; local: boolean; fazendo?: string | null; pendencias?: number;
+  },
+): string {
+  if (fazendo && (e === "pensando" || e === "focada")) return fazendo;
   if (e === "pensando" && local && segundos > DEMORA) return "O modelo local ainda está pensando";
+  if (e === "preocupada" && pendencias)
+    return pendencias === 1 ? "1 linha precisa de você" : `${pendencias} linhas precisam de você`;
   return ESTADO[e];
 }
 
 export function Presenca({
-  expressao, trabalhando, local,
+  expressao, trabalhando, local, fazendo, conta, pendencias,
 }: {
   expressao: Expressao;
   /** Rodando, e não parada numa pergunta: é quando o tempo corre. */
   trabalhando: boolean;
   local: boolean;
+  /** "Lendo a planilha", ou o passo do plano. */
+  fazendo: string | null;
+  /** "9 de 13 boletos conferidos". */
+  conta: string | null;
+  pendencias: number;
 }) {
   const segundos = useCronometro(trabalhando);
   return (
     <div className="presenca">
       <Rosto expressao={expressao} tamanho={44} />
-      <p role="status">{estadoPorExtenso(expressao, segundos, local)}</p>
+      <p role="status">{estadoPorExtenso(expressao, { segundos, local, fazendo, pendencias })}</p>
+      {conta && <span className="conta">{conta}</span>}
       {/* Fora do status: o leitor de tela anunciaria cada segundo. */}
       {trabalhando && segundos >= 3 && <time aria-hidden>{tempo(segundos)}</time>}
     </div>

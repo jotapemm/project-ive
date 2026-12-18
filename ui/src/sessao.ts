@@ -17,6 +17,8 @@ import { aplicar, descansar, VAZIA, type Conversa, type Mensagem } from "./conve
 const CHAVE = "ive-sessao";
 /** Quanto tempo ela fica satisfeita depois de terminar um trabalho. */
 const FESTA = 4000;
+/** Quanto dura a piscadinha de quem reconheceu o trabalho. */
+const PISCADA = 1500;
 /** Recusas que falam de UM arquivo: nome ruim, grande demais, tipo errado. */
 const DO_ARQUIVO = [400, 413, 415];
 
@@ -58,6 +60,8 @@ export function useSessao({ modelo, aoPerguntar, aoConcluir }: {
   // O que a pessoa acabou de mandar e o servidor ainda não confirmou.
   const [enviando, setEnviando] = useState<string | null>(null);
   const [fechou, setFechou] = useState(false);
+  const [lembrou, setLembrou] = useState(false);
+  const [id, setId] = useState<string | null>(null); // o da sessão, para a tela
   // Quantas mensagens já estavam na conversa quando esta tela chegou.
   const [deAntes, setDeAntes] = useState(0);
   const [anexando, setAnexando] = useState(false);
@@ -95,6 +99,11 @@ export function useSessao({ modelo, aoPerguntar, aoConcluir }: {
     const id = setTimeout(() => setFechou(false), FESTA);
     return () => clearTimeout(id);
   }, [fechou]);
+  useEffect(() => {
+    if (!lembrou) return;
+    const id = setTimeout(() => setLembrou(false), PISCADA);
+    return () => clearTimeout(id);
+  }, [lembrou]);
 
   /* --- ouvir ---------------------------------------------------------- */
 
@@ -113,6 +122,7 @@ export function useSessao({ modelo, aoPerguntar, aoConcluir }: {
       return;
     }
     if (atual.current.terminados > antes.terminados) setFechou(true);
+    if (atual.current.lembradas > antes.lembradas) setLembrou(true);
     if (!minha.current) return;
     if (e.tipo === "pergunta") avisos.current.aoPerguntar?.(e.pergunta);
     if (e.tipo === "resposta") avisos.current.aoConcluir?.(e.resultado.resposta);
@@ -122,6 +132,7 @@ export function useSessao({ modelo, aoPerguntar, aoConcluir }: {
   function seguir(id: string, jaHouve = 0) {
     fecharFluxo.current?.();
     sessao.current = id;
+    setId(id);
     passado.current = jaHouve;
     fecharFluxo.current = api.ouvirSessao(id, atual.current.proximo, aoEvento, () => caiu(id));
   }
@@ -154,6 +165,7 @@ export function useSessao({ modelo, aoPerguntar, aoConcluir }: {
     fecharFluxo.current?.();
     fecharFluxo.current = null;
     sessao.current = null;
+    setId(null);
     minha.current = false;
     setEnviando(null);
     setAnexos([]); // os arquivos ficaram na sessão que se foi
@@ -369,7 +381,7 @@ export function useSessao({ modelo, aoPerguntar, aoConcluir }: {
       ? conversa.mensagens
       : [...conversa.mensagens, { tipo: "voce", texto: enviando } satisfies Mensagem],
     rodando: conversa.rodando || enviando !== null,
-    fechou, deAntes, anexos, anexando, daConversa,
+    id, fechou, lembrou, deAntes, anexos, anexando, daConversa,
     enviar, anexar, responder, parar, trocarModo, novo, encerrar, avisar,
     temSessao: () => sessao.current !== null,
     /** Guarda a conversa de agora. Devolve quem responde se ela ainda é a mesma. */

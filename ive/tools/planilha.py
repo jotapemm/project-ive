@@ -56,6 +56,7 @@ def _achar_coluna(df: pd.DataFrame, coluna: str) -> tuple[Optional[str], bool]:
 
 @ferramenta(
     nome="ler_planilha",
+    tabela=True,
     descricao=(
         "Lê uma planilha (.xlsx ou .csv) da pasta de dados e devolve as colunas, "
         "a quantidade de linhas e uma amostra das primeiras linhas. "
@@ -140,6 +141,7 @@ def inspecionar_coluna(caminho: str, coluna: str) -> dict:
 
 @ferramenta(
     nome="filtrar_planilha",
+    tabela=True,
     descricao=(
         "Filtra linhas de uma planilha onde uma coluna contém um texto. "
         "Devolve no máximo 50 linhas. Não altera o arquivo original."

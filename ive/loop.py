@@ -20,11 +20,12 @@ nuvem e pro modelo rodando no seu PC.
 """
 
 import json
+import re
 import threading
 import time
 from typing import Any, Callable, Optional
 
-from . import aprovacao, config, logdb, motores, plano, receitas, registry
+from . import andamento, aprovacao, config, logdb, motores, plano, receitas, registry
 from .motores import Chamada, ErroDeMotor
 from .seguranca import CaminhoRecusado
 from . import tools  # noqa: F401  (import registra as ferramentas)
@@ -67,7 +68,11 @@ class Tarefa:
     ao_plano:       recebe o plano assim que ele chega, antes da decisão —
                     é como a tela mostra o plano pra pessoa ler.
     ao_usar:        (nome, "comecou"|"terminou", número do passo ou None) em
-                    volta de cada ferramenta que roda de verdade. Recusada e propor_plano não contam.
+                    volta de cada ferramenta que roda de verdade. Recusada e
+                    propor_plano não contam.
+    ao_contar:      (feitos, total, o quê), de ferramenta que sabe contar.
+    ao_tabelar:     (nome, resultado) de ferramenta marcada com tabela=True.
+    ao_lembrar:     o pedido antigo parecido com este, quando há uma receita.
     parar:          o botão PARAR. Conferido antes de cada ida ao modelo e
                     antes de cada ferramenta.
     sessao:         id da sessão, pra juntar os turnos no log.
@@ -82,6 +87,9 @@ class Tarefa:
                  ao_vivo: Optional[Callable[[str], None]] = None,
                  ao_plano: Optional[Callable[[plano.Plano], None]] = None,
                  ao_usar: Optional[Callable[[str, str, Optional[int]], None]] = None,
+                 ao_contar: Optional[Callable[[int, int, str], None]] = None,
+                 ao_tabelar: Optional[Callable[[str, Any], None]] = None,
+                 ao_lembrar: Optional[Callable[[str], None]] = None,
                  parar: Optional[threading.Event] = None,
                  sessao: Optional[str] = None,
                  modelo: Optional[str] = None) -> None:
@@ -92,6 +100,9 @@ class Tarefa:
         self._decidir_plano = decidir_plano or aprovacao.recusar_plano
         self._ao_plano = ao_plano or (lambda _: None)
         self._ao_usar = ao_usar or (lambda _nome, _fase, _passo: None)
+        self._ao_contar = ao_contar or (lambda _feitos, _total, _oque: None)
+        self._ao_tabelar = ao_tabelar or (lambda _nome, _resultado: None)
+        self._ao_lembrar = ao_lembrar or (lambda _texto: None)
         self._parar = parar or threading.Event()
 
         # Escolhido aqui, e não no turno: motor mal configurado aparece
@@ -266,6 +277,8 @@ class Tarefa:
         self._lembradas.add(lembranca)
         # No log, para dar para responder "de onde ela tirou isso?".
         logdb.registrar_chamada(execucao_id, "(receita)", {}, lembranca)
+        # A receita guarda lacunas ("os conferidos de {mes}"): na tela, um "…".
+        self._ao_lembrar(re.sub(r"\{\w+\}", "…", receita["pedidos"][-1]))
         return f"{texto}\n\n{lembranca}"
 
     # --- uma chamada -----------------------------------------------------
@@ -290,17 +303,20 @@ class Tarefa:
             else:
                 passo = plano.passo_de(self.plano, chamada.nome, chamada.entrada)
                 self._ao_usar(chamada.nome, "comecou", passo)
-                saida, erro = self._executar(chamada)
+                with andamento.ouvindo(self._ao_contar):
+                    saida, erro = self._executar(chamada)
                 self._ao_usar(chamada.nome, "terminou", passo)
                 if erro:
                     self._aviso(f"    ✗ {erro}")
+                elif registry.eh_tabela(chamada.nome):
+                    self._ao_tabelar(chamada.nome, saida)
 
         if self.plano is not None and self.giros and chamada.nome != plano.NOME:
             self.giros[-1].chamadas.append((chamada.nome, chamada.entrada, saida, erro))
 
         ms = int((time.time() - inicio) * 1000)
         logdb.registrar_chamada(execucao_id, chamada.nome, chamada.entrada,
-                                saida, erro, ms)
+                                saida, erro, ms, inteira=registry.eh_tabela(chamada.nome))
         return chamada, saida, erro is not None
 
     def _propor(self, entrada: dict, execucao_id: int) -> tuple[dict, Optional[str]]:

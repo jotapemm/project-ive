@@ -121,7 +121,12 @@ def registrar_chamada(
     saida: Any = None,
     erro: Optional[str] = None,
     ms: int = 0,
+    inteira: bool = False,
 ) -> None:
+    """
+    inteira: guarda a saída sem o corte de sempre. É para tabela: cortada, a
+    conversa antiga abriria sem ela. Ainda há um teto, contra o absurdo.
+    """
     with _conectar() as con:
         con.execute(
             "INSERT INTO chamadas "
@@ -132,7 +137,7 @@ def registrar_chamada(
                 _agora(),
                 ferramenta,
                 _resumir(entrada),
-                _resumir(saida) if saida is not None else None,
+                _resumir(saida, 2_000_000 if inteira else 4000) if saida is not None else None,
                 erro,
                 ms,
             ),
@@ -190,6 +195,26 @@ def historico(limite: int = 20) -> list:
             "tokens_in, tokens_out FROM execucoes "
             "ORDER BY id DESC LIMIT ?", (limite,)
         )]
+
+
+def conversas(limite: int = 60) -> list[dict]:
+    """Uma linha por conversa, da mais nova para a mais velha."""
+    with _conectar() as con:
+        return [dict(r) for r in con.execute(
+            # Com um só MAX ou MIN na consulta, o SQLite tira as outras colunas
+            # da linha que o deu: `pedido` é o do primeiro turno.
+            "SELECT sessao, pedido, MIN(id) AS primeiro, COUNT(*) AS turnos, "
+            "iniciada_em FROM execucoes WHERE sessao IS NOT NULL "
+            "GROUP BY sessao ORDER BY primeiro DESC LIMIT ?", (limite,)
+        )]
+
+
+def conversa(sessao: str) -> list[dict]:
+    """Os turnos de uma conversa, cada um com o rastro inteiro. Ver detalhe()."""
+    with _conectar() as con:
+        ids = [r["id"] for r in con.execute(
+            "SELECT id FROM execucoes WHERE sessao=? ORDER BY id", (sessao,))]
+    return [d for i in ids if (d := detalhe(i)) is not None]
 
 
 def passado() -> list[dict]:
