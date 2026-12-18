@@ -51,7 +51,7 @@ async def _ciclo(_: FastAPI):
     yield
 
 
-app = FastAPI(title="IVE", version="0.2.0", lifespan=_ciclo)
+app = FastAPI(title="iVE", version="0.2.0", lifespan=_ciclo)
 
 # A UI roda noutra porta durante o desenvolvimento (Vite = 5173).
 # Só localhost: nada de "*" aqui, mesmo sendo uso próprio.
