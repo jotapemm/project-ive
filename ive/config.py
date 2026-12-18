@@ -1,4 +1,4 @@
-"""Configuração central do IVE."""
+"""Configuração central da IVE."""
 
 import os
 from pathlib import Path
@@ -62,9 +62,8 @@ MAX_AUDIO_MB = int(os.getenv("IVE_MAX_AUDIO_MB", "25"))
 # natural que a voz do Windows e ainda assim rapida na CPU — o modelo e
 # enxuto e o onnxruntime e otimizado.
 #
-# Vazio = a interface usa a sintese do navegador (voz do Windows) e o
-# servidor nem carrega o Piper. E a escolha do usuario, nao do servidor:
-# ver o seletor em Personalizar.
+# Esta e a voz do Piper usada quando a feminina (Kokoro) nao esta instalada.
+# Com ela instalada, a padrao e ela: ver padrao() em ive/fala.py.
 VOZ_PIPER = os.getenv("IVE_VOZ_PIPER", "pt_BR-faber-medium")
 
 # Onde ficam os .onnx. NAO e dentro de dados/ — aquilo e a jaula do
@@ -119,7 +118,8 @@ SPOTIFY_ID = os.getenv("SPOTIFY_CLIENT_ID", "")
 SPOTIFY_SEGREDO = os.getenv("SPOTIFY_CLIENT_SECRET", "")
 
 # --- Personalidade -----------------------------------------------------
-PROMPT_SISTEMA = """Você é o IVE, assistente de tarefas digitais de um escritório contábil.
+PROMPT_SISTEMA = """Você é a IVE, assistente de tarefas digitais de um escritório contábil.
+Você fala de si no feminino.
 
 Como você funciona:
 - Você NÃO executa nada. Você pede ferramentas, e o sistema executa por você.
