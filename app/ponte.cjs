@@ -9,11 +9,12 @@
 const { contextBridge, ipcRenderer } = require("electron");
 
 const diz = (canal) => (...args) => ipcRenderer.send(canal, ...args);
-const OUVE = ["atalho", "cancelar", "foco", "ajustes"];
+const OUVE = ["atalho", "cancelar", "foco", "ajustes", "lugar"];
 
 contextBridge.exposeInMainWorld("ive", {
   ilha: {
-    tamanho: diz("ilha:tamanho"),
+    tamanho: (largura, altura) => ipcRenderer.invoke("ilha:tamanho", largura, altura),
+    assentar: diz("ilha:assentar"),
     focar: diz("ilha:focar"),
     arrastar: diz("ilha:arrastar"),
     soltar: diz("ilha:soltar"),
