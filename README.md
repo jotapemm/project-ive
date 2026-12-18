@@ -47,7 +47,22 @@ python main.py "quantos clientes tem na planilha de agosto?"
 python main.py --historico                            # o que já foi rodado
 ```
 
-**Interface gráfica** — dois terminais:
+**O aplicativo de Windows** (precisa do Node e da instalação acima):
+
+```powershell
+npm install --prefix ui
+npm run build --prefix ui       # monta a interface
+npm install --prefix app        # baixa o Electron, uns 100 MB
+npm run atalho --prefix app     # cria o atalho "IVE" na área de trabalho
+```
+
+Abra pelo atalho, ou com `npm start --prefix app`. Ele liga o Python sozinho.
+Fechar a janela deixa a IVE na bandeja; para encerrar, botão direito no ícone e
+**Sair**. Se algo der errado, o que o Python disse está em `logs/servidor.log`.
+Mudou algo em `ui/`? Rode o `build` de novo. Como a casca funciona está em
+[`app/principal.mjs`](app/principal.mjs).
+
+**No navegador**, para desenvolver — dois terminais:
 
 ```powershell
 uvicorn ive.servidor:app --host 127.0.0.1 --port 8010
