@@ -202,46 +202,23 @@ São **dois problemas separados**, e eles não se parecem em nada.
 
 ### Falar — `ui/src/voz.ts`
 
-Síntese do próprio Windows via `speechSynthesis`. Zero download, zero
-servidor, e o texto não sai da máquina: as vozes reportam
-`localService: true`. Em Personalizar dá pra escolher a voz (Daniel ou
-Maria), o ritmo, e ligar a fala automática. Cada resposta tem um `▶` no
-hover pra ouvir de novo.
+A síntese roda no servidor local (as próximas seções), e o texto não sai da
+máquina. Em **Ajustes** dá para escolher a voz e o ritmo, ouvir uma amostra e
+ligar a fala automática. Cada resposta tem um botão para ouvir de novo.
 
-O texto é **quebrado em frases** antes de falar. Não é capricho: o Chrome
-corta a fala por volta de 15 segundos quando a frase é longa demais.
+O texto vai em **pedaços**, e enquanto um toca o seguinte é gerado. O primeiro
+é o menor, porque é ele que a pessoa espera.
 
-### Conversa por voz — `ui/src/ModoVoz.tsx` + `ui/src/Esfera.tsx`
+### Conversa por voz — `ui/src/ModoVoz.tsx`
 
-O botão de ondas da caixa troca a conversa de texto pela de voz. A entrada é
-o arco da primeira logo, mas com a câmera seguindo o ponto:
+O botão de ondas da caixa abre a conversa por voz: o rosto da IVE, grande, e
+nada mais. Segurar a barra de espaço (ou o mouse) grava, e o olho dela abre
+junto com a voz da pessoa.
 
-```
-▌·   o "i"
-·    o I arma e lança o ponto pra cima
-▌    a haste cai e sai de quadro
-·    o ponto centraliza, girando rápido
-●    explode em esfera pontilhada
-```
-
-Tudo num canvas só. Poderia ser DOM na primeira metade e canvas na
-segunda, mas seriam dois relógios para sincronizar no instante da
-explosão — justamente o momento que precisa ser exato.
-
-**A esfera:** 2600 partículas, direção uniforme na esfera (sorteando `z` e
-o ângulo separadamente — sortear dois ângulos concentraria pontos nos
-polos) e raio por `cbrt`, que distribui uniforme no *volume*. Projetado em
-2D isso já produz o centro brilhante, porque a corda é mais longa no meio.
-22% ficam fora da bola formando o halo esfumaçado da borda.
-
-Os pontos fogem do cursor com mola e voltam ao lugar. A esfera pulsa: com o
-**seu volume** enquanto você fala, batimento lento enquanto o IVE pensa, e
-outro ritmo enquanto ele responde — é o que diz "estou te ouvindo" sem
-escrever isso na tela.
-
-Detalhe de desempenho: o gargalo não é o número de pontos, é trocar
-`fillStyle` 2600 vezes por quadro. Os pontos são agrupados em 7 baldes de
-opacidade, então são 7 trocas de estado.
+É a **mesma sessão** do texto, com a memória da conversa, o plano e os cartões.
+Voltar para o texto mostra tudo o que foi dito. Aprovar é **no clique**: a
+transcrição erra, e um "sim" ouvido no meio de outra frase não pode mexer na
+planilha de ninguém.
 
 ### Falar — Piper
 
@@ -274,8 +251,8 @@ Medido nesta maquina com a MESMA frase (~4 s de audio), modelo ja quente:
 
 | no seletor | arquivo | motor | sintese | fator |
 |---|---|---|---|---|
-| **Masculina** | `pt_BR-faber-medium` | piper | **0,23 s** | **16,5x** |
-| Feminina | `pf_bella` | kokoro | 16,5 s | 0,26x |
+| Masculina | `pt_BR-faber-medium` | piper | 0,2 s | 17x |
+| **Feminina**, a padrão | `pf_bella` | kokoro | 4,6 s | 0,9x |
 
 ### A voz feminina e montada
 
@@ -348,17 +325,13 @@ letra do nome diz o genero (`af_` = feminina americana, `bf_` = britanica,
 
 ### O preco da voz feminina
 
-Ela custa **~70x** o Faber pra dizer a mesma frase: 16,5 s contra 0,23 s.
-A interface avisa ao escolher.
+Ela leva cerca de um segundo para gerar cada segundo de fala. O Faber faz o
+mesmo em um vigesimo do tempo. Medido quatro vezes em dezembro de 2026, com o
+computador livre. Com ele ocupado piora bastante: uma medicao antiga, aqui
+mesmo, tinha dado 16,5 s para esta frase.
 
-Este numero corrige o que estava aqui antes (0,8x de fator, "20x mais
-lento"). Aquilo vinha de uma medicao com frase curta e modelo recem-usado;
-repetida quatro vezes com a mesma frase, a taxa fica em 0,26x — estavel, e
-sem diferenca perceptivel com ou sem o servidor de desenvolvimento junto.
-
-Onde ela serve: **frase curta, e audio gerado uma vez e guardado.**
-Saudacoes e confirmacoes sao um conjunto pequeno e finito — a lentidao nao
-importa quando acontece so uma vez.
+Mesmo assim ela e a padrao, porque a IVE e feminina. O que segura a espera e a
+quebra em pedacos: o primeiro tem no maximo 48 letras, e sai em uns 3 s.
 
 Duas notas de implementacao que custaram tempo:
 - O modelo `q8f16` do Kokoro **derruba o onnxruntime com segfault** nesta
@@ -416,71 +389,65 @@ Não vai usar voz? Tire `faster-whisper` do `requirements.txt` — o resto
 funciona sem, e o botão de microfone some sozinho se o navegador não
 oferecer captura.
 
-## Tema
+## A cara dela
 
-Você escolhe **uma** cor — o fundo. Todo o resto obedece.
+A identidade é a da **iPEX**: branco sobre preto, e o **roxo como única cor**.
+Ele é o pingo da marca, o ponto que fecha uma frase grande, o cursor, o foco e
+a IVE quando espera pela pessoa. Verde, amarelo e vermelho só aparecem como um
+quadradinho de situação, com o nome ao lado. Os valores moram no `:root` do
+`ui/src/estilo.css`, e `ui/testes/cores.test.ts` confere o contraste deles.
 
-Não existe "tema claro" e "tema escuro" como código separado. Existe
-`ui/src/tema.ts`, que calcula a **luminância** do fundo e decide a cor do
-texto; e o `estilo.css`, onde painel, borda e tons secundários saem de
-`color-mix()` entre esses dois. Trocar o fundo repinta a interface inteira
-sem ninguém manter uma lista de cores por tema.
+Não há escolha de cor de fundo: o rosto branco sumiria num fundo claro.
 
-A virada entre texto claro e escuro é **0,179** — o ponto onde o contraste
-com branco iguala o contraste com preto. Sai de resolver
-`(L+0,05)² = 1,05 × 0,05`, não é chute.
+As fontes são Archivo e JetBrains Mono, servidas de dentro do app.
 
-Uma coisa que a medição pegou: **a mesma proporção de mistura não serve
-para os dois lados.** Luminância não é linear, e misturar branco em direção
-a um fundo branco perde contraste muito mais rápido. Com proporção única, os
-tons secundários caíam para 2,3:1 nos temas claros — ilegível. Por isso o
-`tema.ts` escreve `--mix-fraco` e `--mix-apagado` diferentes conforme o caso.
-
-Resultado medido nos 8 temas, pior caso de cada nível:
-
-| nível | pior contraste | AA pede |
-|---|---|---|
-| texto | 13,87 | 4,5 |
-| fraco | 7,16 | 4,5 |
-| apagado | 4,80 | 4,5 |
-| acento | 5,05 | 4,5 |
-
-A escolha fica no `localStorage` e é aplicada **antes** do primeiro render,
-senão a tela pisca na cor padrão.
-
-## A marca
-
-**"ive"**, minúsculo, com o **pingo vivo**: o pingo do "i" é a única peça na
-cor de destaque, e pulsa devagar. Em lugar apertado (a aba do navegador) vai
-só o "i".
+### O rosto
 
 ```
-ui/src/Marca.tsx        o desenho (SVG) — <Marca altura={40} />
-ui/src/marca.css        a cor e o pulso
-ui/public/favicon.svg   só o "i", mais encorpado
+ui/src/cara.ts        a conta: expressão + olhar + tempo → formas
+ui/src/Rosto.tsx      desenha
+ui/src/expressao.ts   qual expressão, em cada momento
+ui/src/frases.ts      o que aparece escrito ao lado
 ```
 
-**As letras são desenho, não fonte.** Nada vem da internet, e a marca é igual
-em qualquer máquina, com ou sem rede.
+**A cor diz uma coisa só:** branca no dia a dia, **roxa quando é a sua vez**.
 
-**O pingo começa na linha do topo do "v"**, e o "e" fica um pouco mais perto
-do "v" do que a régua mandaria: o "v" afina embaixo e o "e" é redondo, então
-com a mesma distância do "i" ele parecia solto.
+| Expressão | Quando |
+|---|---|
+| Pronta | esperando um pedido; acompanha o mouse |
+| Ouvindo | microfone gravando |
+| Falando | lendo a resposta em voz alta |
+| Pensando, Trabalhando | o modelo rodando; uma ferramenta em uso |
+| **Sua vez** | o plano, um passo ou uma ação esperam o seu sim |
+| **Séria** | ia fazer algo fora do plano, e parou |
+| Achou um problema | a última coisa foi um erro |
+| Satisfeita | terminou um trabalho; dura 4 segundos |
+| Cochilando | dez minutos sem ninguém mexer |
+
+O processador é do modelo local, e por isso ela **para entre um movimento e
+outro**. Medido no i3, com a janela à vista: 8% de um núcleo parada, 10%
+pensando, zero cochilando ou na bandeja.
+
+### A marca
+
+**"ive"**, minúsculo, com o pingo roxo. As letras são desenho
+(`ui/src/Marca.tsx`), e não fonte: iguais em qualquer máquina. Em lugar
+apertado, como a aba do navegador, vai o rosto.
 
 ### A chegada
 
-Na abertura o conteúdo sobe e pousa em menos de um segundo, junto com uma
-crista de onda no fundo. Não há tela de abertura para esperar ou pular.
+Na primeira tela o pingo pula, cresce e vira o rosto, uma vez por abertura.
+Não há o que esperar ou pular: a caixa já aceita texto.
 
 ```
-ui/src/Recepcao.tsx     a marca, a saudação e, na primeira vez, o nome
+ui/src/Recepcao.tsx     o rosto e a saudação
 ui/src/frases.ts        as saudações — mexa aqui para trocar ou somar uma
 ui/src/Ondas.tsx        o fundo de caracteres; a conta da onda está no mar.ts
 ```
 
-O fundo segue a cor de Personalizar, acalma em volta de todo elemento com
-`data-calma` e **some quando a conversa começa**, parando a animação junto:
-tela de trabalho é quieta e não gasta processador à toa.
+O fundo acalma em volta de todo elemento com `data-calma` e **some quando a
+conversa começa**, parando a animação junto: tela de trabalho é quieta e não
+gasta processador à toa.
 
 > O nome que a IVE usa fica só neste navegador (`ui/src/pessoa.ts`). Não é
 > login e não protege nada. A conta iPEX é um projeto próprio.

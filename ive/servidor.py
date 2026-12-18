@@ -1,5 +1,5 @@
 """
-Servidor HTTP do IVE — a costura entre o Python e a interface.
+Servidor HTTP da IVE — a costura entre o Python e a interface.
 
 Duas famílias de rota, e a diferença entre elas é o projeto inteiro:
 
@@ -127,7 +127,7 @@ def saude() -> dict:
         # falar: lista vazia = nenhuma voz baixada, e a interface
         # esconde a opcao em vez de oferecer algo que vai falhar.
         "fala_vozes": fala.disponiveis(),
-        "fala_padrao": config.VOZ_PIPER,
+        "fala_padrao": fala.padrao(),
     }
 
 

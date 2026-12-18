@@ -1,12 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <!-- ive: o buraco negro com o quasar roxo. Jatos, disco levantado pela lente e a faixa da frente. -->
-  <rect width="32" height="32" rx="7" fill="#07060d"/>
-  <path d="M16.7 1.5 15.3 30.5" stroke="#a08cff" stroke-width="1.4" stroke-linecap="round" opacity=".7"/>
-  <circle cx="16" cy="15" r="9.2" fill="none" stroke="#8257f5" stroke-width="2.8"/>
-  <circle cx="16" cy="15" r="7.4" fill="#000"/>
-  <circle cx="16" cy="15" r="7.6" fill="none" stroke="#e9e2ff" stroke-width=".9"/>
-  <g transform="rotate(-10 16 18)">
-    <path d="M1.5 18C5 21.6 10 22.8 16 22.8S27 21.6 30.5 18C27 19.4 22 20 16 20S5 19.4 1.5 18Z" fill="#b9a4ff"/>
-    <path d="M4 19.4C8 21.2 12 21.6 16 21.6S24 21.2 28 19.4" fill="none" stroke="#fff" stroke-width=".9" stroke-linecap="round"/>
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-110 -110 220 220">
+  <!-- O rosto da IVE. As mesmas medidas do app/icones/ive.ico pequeno. -->
+  <circle r="104" fill="#f2f2f7"/>
+  <rect x="-50" y="-39" width="34" height="74" rx="9" fill="#8257f5"/>
+  <rect x="16" y="-39" width="34" height="74" rx="9" fill="#8257f5"/>
 </svg>

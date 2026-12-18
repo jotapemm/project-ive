@@ -128,6 +128,30 @@ def test_plano_vai_para_a_tela_antes_da_pergunta(roteiro, rascunho_falso):
     _ate_terminar(s)
 
 
+def test_ferramenta_avisa_quando_comeca_e_quando_termina(roteiro, mundo_falso):
+    """É o que acende o rosto da IVE: focada só com a ferramenta em uso."""
+    roteiro(chamadas(("_teste_mundo", {})), texto("feito"))
+    s = sessao.Sessao(permitir=["_teste_mundo"])
+    s.mandar("faz")
+    uso = [(e["nome"], e["fase"]) for e in _ate_terminar(s) if e["tipo"] == "ferramenta"]
+    assert uso == [("_teste_mundo", "comecou"), ("_teste_mundo", "terminou")]
+
+
+def test_ferramenta_que_falha_tambem_termina(roteiro):
+    roteiro(chamadas(("ler_planilha", {"caminho": "nao_existe.xlsx"})), texto("não achei"))
+    s = sessao.Sessao()
+    s.mandar("lê")
+    assert [e["fase"] for e in _ate_terminar(s) if e["tipo"] == "ferramenta"] == ["comecou", "terminou"]
+
+
+def test_plano_e_recusa_nao_contam_como_ferramenta(roteiro, rascunho_falso, mundo_falso):
+    roteiro(chamadas(("propor_plano", PLANO_F)), texto("ok"))
+    s = sessao.Sessao()
+    s.mandar("faz")
+    s.responder(_esperar(s, "pergunta")["pergunta"]["id"], aprovado=False)
+    assert not [e for e in _ate_terminar(s) if e["tipo"] == "ferramenta"]
+
+
 def test_plano_aprovado_sem_modo_e_erro(roteiro, rascunho_falso):
     roteiro(chamadas(("propor_plano", PLANO_F)), texto("ok"))
     s = sessao.Sessao()

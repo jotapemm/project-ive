@@ -75,8 +75,8 @@ export function CartaoPlano({
   }
 
   return (
-    <div className="balao ive cartao">
-      <span className="etiqueta topo">plano</span>
+    <div className={`balao cartao ${aberta ? "espera" : ""}`}>
+      <h3>Plano</h3>
       <p className="entendimento">{plano.entendimento}</p>
 
       {plano.passos.length > 0 && (
@@ -89,19 +89,19 @@ export function CartaoPlano({
                 {p.alvo && ` · ${p.alvo}`}
                 {p.faixa && ` [${p.faixa}]`}
               </code>
-              {!p.reversivel && <em className="irreversivel">não dá pra desfazer</em>}
+              {!p.reversivel && <span className="situacao">não dá para desfazer</span>}
             </li>
           ))}
         </ol>
       )}
 
-      <p className="tamanho">tamanho: {plano.tamanho}</p>
+      <p className="tamanho">Tamanho: {plano.tamanho}</p>
 
       {plano.limites.length > 0 && (
         <ul className="limites">
           {plano.limites.map((l, i) => (
-            <li key={i}>
-              <span className="categoria">{CATEGORIA[l.categoria]}</span> {l.o_que}
+            <li key={i} className="situacao">
+              <b>{CATEGORIA[l.categoria]}:</b> {l.o_que}
             </li>
           ))}
         </ul>
@@ -129,7 +129,9 @@ export function CartaoPlano({
             </button>
           </div>
           <p className="modo-do-plano">
-            <b>{MODOS[modo].nome}.</b> {MODOS[modo].ajuda} Dá para trocar na caixa, embaixo.
+            <b>{MODOS[modo].nome}.</b> {MODOS[modo].ajuda}
+            {/* Na voz não há caixa: o voz.css esconde. */}
+            <span className="da-caixa"> Dá para trocar na caixa, embaixo.</span>
           </p>
         </>
       )}
@@ -182,8 +184,8 @@ export function CartaoPergunta({
   }
 
   return (
-    <div className={`balao ive cartao pergunta-${categoria}`}>
-      <span className="etiqueta topo">{TITULO[categoria]}</span>
+    <div className={`balao cartao ${aberta ? "espera" : ""}`}>
+      <h3>{TITULO[categoria]}</h3>
       {pergunta.passo && (
         <p className="entendimento">
           Passo {pergunta.passo.numero}: {pergunta.passo.descricao}

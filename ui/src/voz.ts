@@ -1,8 +1,8 @@
 /**
- * Voz do IVE — o lado de FALAR.
+ * Voz da IVE — o lado de FALAR.
  *
- * Piper: rede neural (VITS) rodando no servidor local. O texto não sai da
- * máquina.
+ * Uma rede neural rodando no servidor local (Kokoro na voz feminina, Piper na
+ * masculina; ver ive/fala.py). O texto não sai da máquina.
  *
  * Aqui já existiu um segundo motor, a síntese do próprio Windows via
  * `speechSynthesis`. Foi removida por soar robótica, e o motivo é técnico:
@@ -20,7 +20,7 @@
  */
 
 export type Preferencias = {
-  auto: boolean;   // fala sozinho quando o IVE responde
+  auto: boolean;   // fala sozinha quando a IVE responde
   voz: string;     // nome do .onnx; vazio = o padrão do servidor
   ritmo: number;
 };
@@ -49,20 +49,35 @@ export function guardar(p: Preferencias): void {
   }
 }
 
+/* Em letras. A voz feminina leva quase um segundo para gerar cada segundo de
+   fala: o primeiro pedaço é a espera da pessoa, e por isso é o menor. */
+const PRIMEIRO = 48;
+const OUTROS = 100;
+
 /**
- * Quebra em frases antes de falar.
+ * Quebra o texto em pedaços antes de falar: enquanto um toca, o seguinte já
+ * está sendo gerado.
  *
- * É ganho de LATÊNCIA: o Piper cobra ~330 ms fixos por chamada, então ele
- * toca a primeira frase enquanto a segunda ainda está sendo gerada, em vez
- * de esperar o texto inteiro ficar pronto.
+ * Corta no fim da frase; se a frase é longa, na vírgula; se nem assim, entre
+ * palavras. A vírgula de "1.240,50" não é pausa: só vale a que tem espaço.
  */
-function emFrases(texto: string): string[] {
-  return texto
-    .replace(/\s+/g, " ")
-    .split(/(?<=[.!?…:])\s+/)
-    .flatMap((f) => (f.length <= 180 ? [f] : f.match(/.{1,180}(\s|$)/g) ?? [f]))
-    .map((f) => f.trim())
-    .filter(Boolean);
+export function emPedacos(texto: string): string[] {
+  const pedacos: string[] = [];
+  const caber = () => (pedacos.length ? OUTROS : PRIMEIRO);
+  for (const frase of texto.replace(/\s+/g, " ").trim().split(/(?<=[.!?…:])\s+/)) {
+    let resto = frase;
+    while (resto.length > caber()) {
+      const janela = resto.slice(0, caber());
+      const virgula = Math.max(janela.lastIndexOf(", "), janela.lastIndexOf("; ")) + 1;
+      const corte = virgula > 12 ? virgula : janela.lastIndexOf(" ");
+      // Sem espaço nenhum (um código comprido): corta no tamanho mesmo.
+      const onde = corte > 0 ? corte : caber();
+      pedacos.push(resto.slice(0, onde).trim());
+      resto = resto.slice(onde).trim();
+    }
+    if (resto) pedacos.push(resto);
+  }
+  return pedacos;
 }
 
 /**
@@ -145,10 +160,13 @@ export const falando = (): boolean => !!tocando && !tocando.paused;
 
 /**
  * Fala. Resolve quando termina, ou quando é interrompido por outra fala.
+ * `aoComecar` avisa quando o som sai de fato, que é segundos depois do pedido.
  * Nunca rejeita: falha de voz não deve derrubar a tela.
  */
-export async function falar(texto: string, pref: Preferencias): Promise<void> {
-  const frases = emFrases(limpar(texto));
+export async function falar(
+  texto: string, pref: Preferencias, aoComecar?: () => void,
+): Promise<void> {
+  const frases = emPedacos(limpar(texto));
   if (!frases.length) return;
 
   calar(); // uma fala de cada vez
@@ -175,6 +193,7 @@ export async function falar(texto: string, pref: Preferencias): Promise<void> {
     if (i + 1 < frases.length) {
       proxima = baixarFrase(frases[i + 1], pref, corte.signal).catch(() => "");
     }
+    if (i === 0) aoComecar?.();
     await tocar(url, corte.signal);
   }
 }

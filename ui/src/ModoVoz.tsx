@@ -1,126 +1,125 @@
 /**
- * Conversa por voz.
+ * Conversa por voz, na MESMA sessão do texto.
  *
- * A esfera é o único elemento vivo da tela, e ela pulsa conforme o estado:
- * com o seu volume enquanto você fala, com um batimento lento enquanto o
- * IVE pensa, e com o ritmo da fala enquanto ele responde. É o que diz
- * "estou te ouvindo" sem precisar escrever isso na tela.
+ * O que a pessoa fala entra pelo mesmo caminho da caixa: com memória da
+ * conversa, com plano e com aprovação. Por isso os cartões aparecem aqui
+ * também.
  *
- * Push-to-talk, igual ao resto do sistema: o microfone abre só enquanto o
- * botão está pressionado. Aqui o alvo é a tela inteira — segurar em
- * qualquer lugar grava.
+ * Aprovar é no clique, e nunca falando: a transcrição erra, e um "sim"
+ * ouvido no meio de outra frase mexeria na planilha de alguém.
+ *
+ * Push-to-talk: o microfone abre só enquanto a tela (ou a barra de espaço)
+ * está pressionada. Segurar em qualquer lugar grava, menos nos cartões.
  */
 
-import { useEffect, useRef, useState } from "react";
-import * as api from "./api";
-import { Esfera } from "./Esfera";
+import { useEffect, type ReactNode } from "react";
+import { expressaoDe, tempo, type Momento } from "./expressao";
+import { Frase } from "./Frase";
 import { useGravacao } from "./microfone";
+import { estadoPorExtenso, useCronometro } from "./Presenca";
+import { Rosto } from "./Rosto";
+import { Traco } from "./Traco";
+import "./voz.css";
 
-type Fase = "abrindo" | "ocioso" | "gravando" | "transcrevendo" | "pensando" | "falando";
+const FECHAR = "M6 6l12 12M18 6 6 18";
+
+/** Onde a barra de espaço é da pessoa, e não do microfone. */
+const ocupado = (alvo: EventTarget | null) =>
+  alvo instanceof Element && !!alvo.closest("button, textarea, input, select, a");
 
 export function ModoVoz({
-  modelo,
-  aoFalar,
-  aoSair,
+  momento, local, dito, resposta, erro, cartao, aoDizer, aoCalar, aoParar, aoSair,
 }: {
-  modelo: api.Modelo | null;
-  aoFalar: (texto: string) => Promise<void>;
+  momento: Omit<Momento, "ouvindo">;
+  local: boolean;
+  /** A última fala da pessoa, e o que a IVE respondeu a ela. */
+  dito?: string;
+  resposta?: string;
+  erro?: string;
+  /** O plano ou a pergunta que espera resposta. */
+  cartao: ReactNode;
+  aoDizer: (texto: string) => void;
+  aoCalar: () => void;
+  aoParar: () => void;
   aoSair: () => void;
 }) {
-  const [fase, setFase] = useState<Fase>("abrindo");
-  const [dito, setDito] = useState("");
-  const [resposta, setResposta] = useState("");
-  const [erro, setErro] = useState<string | null>(null);
-  const pronta = useRef(false);
+  const { estado, erro: erroMic, nivel, comecar, parar, suportado } = useGravacao(aoDizer);
+  const livre = !momento.rodando && estado !== "ouvindo";
 
-  const { estado, erro: erroMic, nivel, comecar, parar, suportado } =
-    useGravacao(async (texto) => {
-      setDito(texto);
-      setResposta("");
-      setFase("pensando");
-      try {
-        const r = await api.executar(texto, modelo);
-        setResposta(r.resposta);
-        setFase("falando");
-        await aoFalar(r.resposta);
-      } catch (e) {
-        setErro((e as Error).message);
-      } finally {
-        setFase("ocioso");
-      }
-    });
+  function abrir() {
+    if (!livre) return;
+    aoCalar(); // senão o microfone grava a própria IVE
+    comecar();
+  }
 
-  // O microfone tem seu próprio ciclo; a fase da tela segue ele, mas só
-  // depois que a animação de entrada terminou.
-  useEffect(() => {
-    if (!pronta.current) return;
-    if (estado === "gravando") setFase("gravando");
-    else if (estado === "ouvindo") setFase("transcrevendo");
-    else if (fase === "gravando" || fase === "transcrevendo") setFase("ocioso");
-  }, [estado]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // Espaço também segura pra falar, pra não obrigar o mouse.
   useEffect(() => {
     const desce = (e: KeyboardEvent) => {
-      if (e.code === "Space" && !e.repeat && pronta.current) {
-        e.preventDefault();
-        comecar();
-      }
-      if (e.key === "Escape") aoSair();
+      if (e.key === "Escape") return aoSair();
+      if (e.code !== "Space" || ocupado(e.target)) return;
+      e.preventDefault(); // segurada, ela rolaria a tela
+      if (!e.repeat) abrir();
     };
     const sobe = (e: KeyboardEvent) => {
       if (e.code === "Space") parar();
     };
     window.addEventListener("keydown", desce);
     window.addEventListener("keyup", sobe);
+    // Trocou de programa com a tecla apertada: o "soltou" nunca chegaria.
+    window.addEventListener("blur", parar);
     return () => {
       window.removeEventListener("keydown", desce);
       window.removeEventListener("keyup", sobe);
+      window.removeEventListener("blur", parar);
     };
-  }, [comecar, parar, aoSair]);
+  });
 
-  const pulso =
-    fase === "gravando" ? nivel
-    : fase === "falando" ? 0.45
-    : fase === "pensando" ? 0.22
-    : 0;
+  const ouvindo = estado === "gravando";
+  const expressao = expressaoDe({
+    ...momento, ouvindo, rodando: momento.rodando || estado === "ouvindo",
+  });
+  const trabalhando = momento.rodando && !momento.pergunta;
+  const segundos = useCronometro(trabalhando);
 
-  const legenda =
-    fase === "abrindo" ? ""
-    : fase === "gravando" ? "ouvindo…"
-    : fase === "transcrevendo" ? "transcrevendo…"
-    : fase === "pensando" ? "pensando…"
-    : fase === "falando" ? "falando"
-    : suportado ? "segure para falar" : "microfone indisponível";
+  const frase = estado === "ouvindo" ? "Entendendo"
+    : estadoPorExtenso(expressao, segundos, local) || (dito ? "" : suportado ? "Pode falar" : "Sem microfone");
+  const problema = erroMic ?? erro;
 
   return (
     <div
-      className={`modo-voz ${fase}`}
+      className={`modo-voz ${cartao ? "com-cartao" : ""}`}
       onPointerDown={(e) => {
-        if (e.button === 0 && pronta.current) comecar();
+        if (e.button === 0 && !ocupado(e.target) && !(e.target as Element).closest(".cartao")) abrir();
       }}
       onPointerUp={parar}
       onPointerLeave={parar}
     >
-      <button className="sair-voz" onClick={aoSair} title="Voltar para o texto (Esc)">
-        ✕
+      <button className="sair-voz" onClick={aoSair} title="Voltar para o texto (Esc)" aria-label="Voltar para o texto">
+        <Traco d={FECHAR} />
       </button>
 
-      <Esfera
-        intensidade={pulso}
-        aoTerminarIntro={() => {
-          pronta.current = true;
-          setFase("ocioso");
-        }}
-      />
+      <div className="palco-voz">
+        <Rosto expressao={expressao} tamanho={cartao ? 96 : 240} volume={nivel} />
 
-      <div className="legendas">
-        {dito && <p className="dito">"{dito}"</p>}
-        {resposta && <p className="resposta-voz">{resposta}</p>}
-        {(erro || erroMic) && <p className="erro">{erro ?? erroMic}</p>}
+        {frase && <h1 role="status"><Frase>{frase}</Frase></h1>}
+        {trabalhando && segundos >= 3 && <time aria-hidden>{tempo(segundos)}</time>}
+
+        {dito && !ouvindo && <p className="dito">“{dito}”</p>}
+        {resposta && !ouvindo && !cartao && <p className="resposta-voz">{resposta}</p>}
+        {problema && !ouvindo && <p className="situacao problema" role="alert">{problema}</p>}
+        {cartao}
       </div>
 
-      <span className="rotulo-voz">{legenda}</span>
+      <div className="pe-voz">
+        {momento.rodando && !cartao ? (
+          <button className="parar-voz" onClick={aoParar}><i className="quadrado" />Parar</button>
+        ) : (
+          <p>
+            {cartao ? "Aqui é no clique: falar “sim” não aprova nada."
+              : suportado ? "Segure a barra de espaço, ou o mouse em qualquer lugar, e fale."
+              : "Este computador não liberou o microfone. No Windows: Configurações, Privacidade, Microfone."}
+          </p>
+        )}
+      </div>
     </div>
   );
 }

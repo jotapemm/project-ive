@@ -1,40 +1,62 @@
 /**
- * A tela do IVE.
+ * A tela da IVE: a barra, a conversa e a caixa.
  *
- * Barra lateral + área de conversa, seguindo o desenho do Figma.
- *
- * A barra mostra só o que é caminho: os três itens do menu, as conversas
- * e o rodapé. O cardápio de ferramentas e os botões de ação direta
- * moravam aqui e saíram — era tripa do motor exposta como decoração,
- * ocupando a barra inteira sem ninguém usar.
- *
- * Parte ainda é casca: Projetar, Desenvolver e Conversas não têm nada
- * atrás. Os dois primeiros ficaram CLICÁVEIS
- * de propósito — desabilitado não recebe :hover, e sem hover não há
- * animação nenhuma pra ver. O `title` é quem avisa que ainda não fazem
- * nada.
+ * Este arquivo é o dono da SESSÃO: manda as mensagens, ouve os eventos e
+ * guarda o que aparece na conversa. A tela de voz usa a mesma sessão, e o
+ * rosto só mostra em que pé ela está (ver expressao.ts).
  */
 
 import { useEffect, useRef, useState } from "react";
 import * as api from "./api";
 import * as pessoa from "./pessoa";
-import * as tema from "./tema";
 import * as voz from "./voz";
+import { Barra } from "./Barra";
 import { Caixa } from "./Caixa";
+import type { Expressao } from "./cara";
 import { decidir, semEfeito } from "./cartoes";
 import type { Comando } from "./comandos";
 import { Direto } from "./Direto";
-import { amostra } from "./frases";
+import { expressaoDe } from "./expressao";
+import { falaDaPergunta } from "./frases";
 import { subirMare } from "./mar";
 import { Marca } from "./Marca";
 import { modeloDaVez } from "./modelo";
 import { ModoVoz } from "./ModoVoz";
 import { Ondas } from "./Ondas";
 import { CartaoPergunta, CartaoPlano, MODOS } from "./Plano";
+import { Presenca } from "./Presenca";
 import { Recepcao } from "./Recepcao";
+import { Traco } from "./Traco";
 import { Entrada } from "./Entrada";
 
 const CHAVE_MODO = "ive-modo";
+const CAIXA_DE_SOM = "M11 5 6 9H3v6h3l5 4zM15.5 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11";
+
+/** Quanto tempo ela fica satisfeita depois de terminar um trabalho. */
+const FESTA = 4000;
+/** Sem ninguém mexer por este tempo, ela cochila. */
+const COCHILO = 10 * 60_000;
+
+/** Ninguém mexe no mouse nem no teclado há dez minutos? */
+function useDormindo(): boolean {
+  const [dormindo, setDormindo] = useState(false);
+  useEffect(() => {
+    let id = 0;
+    const acordar = () => {
+      clearTimeout(id);
+      setDormindo(false);
+      id = window.setTimeout(() => setDormindo(true), COCHILO);
+    };
+    const sinais = ["pointermove", "pointerdown", "keydown"] as const;
+    sinais.forEach((e) => window.addEventListener(e, acordar));
+    acordar();
+    return () => {
+      clearTimeout(id);
+      sinais.forEach((e) => window.removeEventListener(e, acordar));
+    };
+  }, []);
+  return dormindo;
+}
 
 function carregarModo(): api.Modo {
   try {
@@ -130,6 +152,20 @@ export default function App() {
   const vozAtual = useRef(vozPref);
   vozAtual.current = vozPref;
   const [modoVoz, setModoVoz] = useState(false);
+  const naVoz = useRef(modoVoz);
+  naVoz.current = modoVoz;
+
+  // O que a cara da IVE precisa saber e a conversa não conta.
+  const dormindo = useDormindo();
+  const [falando, setFalando] = useState(false);
+  const [ferramenta, setFerramenta] = useState(false);
+  const [fechou, setFechou] = useState(false);
+  const trabalhou = useRef(false); // usou alguma ferramenta neste turno
+  useEffect(() => {
+    if (!fechou) return;
+    const id = setTimeout(() => setFechou(false), FESTA);
+    return () => clearTimeout(id);
+  }, [fechou]);
 
   // O texto com que a caixa nasce: a pergunta da landing (a função já limpa a
   // URL ao ler) ou o que estava escrito antes de ir para a voz.
@@ -143,7 +179,18 @@ export default function App() {
     voz.guardar(p);
   }
 
-  const falar = (texto: string) => voz.falar(texto, vozPref);
+  // Sobe a cada fala: a que foi interrompida não apaga o "falando" da nova.
+  const fala = useRef(0);
+  async function falar(texto: string) {
+    const minha = ++fala.current;
+    await voz.falar(texto, vozAtual.current, () => fala.current === minha && setFalando(true));
+    if (fala.current === minha) setFalando(false);
+  }
+  function calar() {
+    fala.current += 1;
+    voz.calar();
+    setFalando(false);
+  }
 
   const buscarSaude = () => api.saude().then(setSaude);
 
@@ -188,7 +235,13 @@ export default function App() {
     conversa.current += 1;
     if (sessao.current) api.encerrarSessao(sessao.current).catch(() => {});
     esquecerSessao();
+    descansar();
+  }
+
+  /** O turno acabou, por bem ou por mal. */
+  function descansar() {
     setRodando(false);
+    setFerramenta(false);
     setTrilha([]);
   }
 
@@ -240,14 +293,15 @@ export default function App() {
     proximo.current = e.n + 1;
     switch (e.tipo) {
       case "estado":
-        if (e.estado === "pronta" || e.estado === "encerrada") {
-          setRodando(false);
-          setTrilha([]);
-        }
+        if (e.estado === "pronta" || e.estado === "encerrada") descansar();
         break;
       case "trilha":
         // O plano já chega como cartão: repetir em código só assusta.
         if (!e.texto.includes("propor_plano(")) setTrilha((t) => [...t, e.texto]);
+        break;
+      case "ferramenta":
+        setFerramenta(e.fase === "comecou");
+        trabalhou.current = true;
         break;
       case "plano":
         adicionar({ tipo: "plano", plano: e.plano });
@@ -267,6 +321,8 @@ export default function App() {
         } else {
           adicionar({ tipo: "pergunta", pergunta: p });
         }
+        // Na voz a pessoa pode nem estar olhando: ela avisa que parou.
+        if (naVoz.current) falar(falaDaPergunta(p.categoria, p.plano?.entendimento));
         break;
       }
       case "pergunta_respondida":
@@ -278,7 +334,8 @@ export default function App() {
         break;
       case "resposta":
         adicionar({ tipo: "ive", texto: e.resultado.resposta, meta: e.resultado });
-        if (vozAtual.current.auto) voz.falar(e.resultado.resposta, vozAtual.current);
+        if (trabalhou.current && e.resultado.status === "ok") setFechou(true);
+        if (vozAtual.current.auto || naVoz.current) falar(e.resultado.resposta);
         break;
       case "erro":
         adicionar({ tipo: "erro", texto: e.texto });
@@ -300,6 +357,8 @@ export default function App() {
     if (!texto.trim() || rodando) return;
     adicionar({ tipo: "voce", texto });
     setRodando(true);
+    setFechou(false);
+    trabalhou.current = false;
     setTrilha([]);
     setRascunho(""); // já foi: não pode voltar para a caixa depois da voz
     try {
@@ -365,7 +424,7 @@ export default function App() {
   }
 
   function limpar() {
-    voz.calar();
+    calar();
     encerrarSessao();
     setMensagens([]);
   }
@@ -388,8 +447,7 @@ export default function App() {
       if (e instanceof api.ErroDoServidor && e.status === 404) {
         // O servidor reiniciou: a pergunta morreu junto. Botão de novo não adianta.
         esquecerSessao();
-        setRodando(false);
-        setTrilha([]);
+        descansar();
         adicionar({ tipo: "aviso", texto: SESSAO_PERDIDA });
         return true;
       }
@@ -452,13 +510,39 @@ export default function App() {
    */
   if (!nome) return <Entrada aoEntrar={trocarNome} />;
 
+  const ultima = mensagens.at(-1);
+  // Com um cartão aberto quem está devendo resposta é a pessoa, não a IVE.
+  const pendente = mensagens
+    .filter((m) => m.tipo === "plano" || m.tipo === "pergunta")
+    .filter((m) => m.pergunta && !m.decisao)
+    .at(-1);
+  const momento = {
+    pergunta: pendente?.pergunta?.categoria ?? null,
+    problema: ultima?.tipo === "erro",
+    fechou, falando, rodando, ferramenta, dormindo,
+  };
+  const local = modelo?.motor === "local";
+
   if (modoVoz) {
+    // Só o que aconteceu desde a última fala da pessoa.
+    const turno = mensagens.slice(Math.max(0, mensagens.map((m) => m.tipo).lastIndexOf("voce")));
+    const ultimo = (tipo: "voce" | "ive" | "erro") =>
+      turno.filter((m) => m.tipo === tipo).map((m) => (m as { texto: string }).texto).at(-1);
     return (
       <ModoVoz
-        modelo={modelo}
-        aoFalar={falar}
+        momento={momento}
+        local={local}
+        dito={ultimo("voce")}
+        resposta={ultimo("ive")}
+        erro={erroInicial ?? ultimo("erro")}
+        cartao={pendente && (
+          <Balao key={pendente.pergunta!.id} m={pendente} modo={modo} aoFalar={falar} aoResponder={responder} />
+        )}
+        aoDizer={enviar}
+        aoCalar={calar}
+        aoParar={parar}
         aoSair={() => {
-          voz.calar();
+          calar();
           setModoVoz(false);
         }}
       />
@@ -476,14 +560,19 @@ export default function App() {
           <Barra
             saude={saude}
             nome={nome}
+            atual={mensagens.find((m) => m.tipo === "voce")?.texto}
+            vozPref={vozPref}
             aoTrocarNome={trocarNome}
             aoLimpar={limpar}
-            vozPref={vozPref}
             aoTrocarVoz={trocarVoz}
+            aoFalar={falar}
           />
           <Principal
             mensagens={mensagens}
-            rodando={rodando}
+            expressao={expressaoDe(momento)}
+            trabalhando={rodando && !pendente}
+            pergunta={pendente?.pergunta?.id ?? null}
+            local={local}
             trilha={trilha}
             modo={modo}
             nome={nome}
@@ -519,367 +608,6 @@ export default function App() {
   );
 }
 
-/* --- barra lateral --------------------------------------------------- */
-
-function Barra({
-  saude,
-  nome,
-  aoTrocarNome,
-  aoLimpar,
-  vozPref,
-  aoTrocarVoz,
-}: {
-  vozPref: voz.Preferencias;
-  aoTrocarVoz: (p: voz.Preferencias) => void;
-  saude: api.Saude | null;
-  nome: string;
-  aoTrocarNome: (n: string) => void;
-  aoLimpar: () => void;
-}) {
-  const [recolhida, setRecolhida] = useState(false);
-
-  /*
-   * A cascata é uma animação CSS, e animação CSS só toca quando o elemento
-   * entra na tela. Trocar `key` remonta o bloco e faz ela tocar de novo —
-   * é o jeito mais direto de "reproduzir" sem bibliotecar nada.
-   */
-  const [geracao, setGeracao] = useState(0);
-
-  function alternar() {
-    const vaiExpandir = recolhida;
-    setRecolhida(!recolhida);
-    if (vaiExpandir) setGeracao((g) => g + 1);
-  }
-
-  return (
-    <aside className={`barra ${recolhida ? "recolhida" : ""}`}>
-      <button
-        className="hamburguer"
-        onClick={alternar}
-        aria-label={recolhida ? "Expandir a barra" : "Recolher a barra"}
-      >
-        ≡
-      </button>
-
-      <nav className="nav cascata" key={geracao}>
-        <ItemNav passo={0} arte="mais" rotulo="Novo" aoClicar={aoLimpar} />
-        <ItemNav passo={1} arte="pingo" rotulo="Projetar" semDestino />
-        <ItemNav passo={2} arte="codigo" rotulo="Desenvolver" semDestino />
-      </nav>
-
-      <div className="rolagem cascata" key={`r${geracao}`}>
-        <h2 className="secao">Conversas</h2>
-        <p className="vazio">
-          Nada por aqui — o IVE ainda não guarda conversa entre execuções.
-        </p>
-      </div>
-
-      <footer className="rodape-barra">
-        <Personalizar
-          saude={saude}
-          pref={vozPref}
-          aoTrocarVoz={aoTrocarVoz}
-        />
-        <Pessoa nome={nome} aoTrocar={aoTrocarNome} />
-      </footer>
-    </aside>
-  );
-}
-
-/** Quem está usando. Clicar troca o nome ali mesmo: Enter guarda, Esc desiste. */
-function Pessoa({ nome, aoTrocar }: { nome: string; aoTrocar: (n: string) => void }) {
-  const [rascunho, setRascunho] = useState<string | null>(null);
-  const avatar = (
-    <span className="avatar" aria-hidden>
-      {(nome[0] ?? "").toUpperCase()}
-    </span>
-  );
-
-  if (rascunho === null)
-    return (
-      <button className="usuario" onClick={() => setRascunho(nome)} title="Trocar o nome">
-        {avatar}
-        <span>{nome || "Como te chamo?"}</span>
-      </button>
-    );
-
-  return (
-    <form
-      className="usuario"
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (rascunho.trim()) aoTrocar(rascunho);
-        setRascunho(null);
-      }}
-    >
-      {avatar}
-      <input
-        autoFocus
-        value={rascunho}
-        onChange={(e) => setRascunho(e.target.value)}
-        onBlur={() => setRascunho(null)}
-        onKeyDown={(e) => e.key === "Escape" && setRascunho(null)}
-        aria-label="Seu nome"
-        maxLength={40}
-      />
-    </form>
-  );
-}
-
-/*
- * O ícone de cada item é um desenho, não um caractere solto: cada um tem
- * animação própria no hover, e animação precisa de peça pra mexer.
- *
- *   mais      vem pra frente e dá uma volta inteira
- *   pingo     o quadrado da marca some e vira um círculo de pontinhos
- *   codigo    o </> se apaga e se redigita, caractere por caractere
- *
- * Quem anima é o CSS. Aqui só existe a marcação que dá a ele o que mexer.
- */
-type Arte = "mais" | "pingo" | "codigo";
-
-const PONTOS = 22;
-const RAIO = 8; // px — o tamanho da esferinha já aberta
-
-/*
- * Ângulo áureo. Girar este tanto a cada ponto, com o raio crescendo em
- * raiz quadrada, espalha os pontos SEM alinhar em raios nem em anéis: é a
- * mesma matemática das sementes de girassol. Um ângulo redondo (45°, 60°)
- * empilharia tudo em braços de estrela; a raiz quadrada é o que mantém a
- * densidade igual do centro pra borda, em vez de amontoar no meio.
- */
-const AUREO = 137.508;
-
-function Icone({ arte }: { arte: Arte }) {
-  if (arte === "pingo")
-    return (
-      <span className="icone icone-pingo" aria-hidden>
-        <span className="glifo" />
-        {/* Cada ponto carrega só o que é DELE: ângulo, raio, vez na fila
-            e brilho. Tempo, curva e tamanho são iguais pra todos e moram
-            no CSS. Os de dentro são mais claros que os de fora — é o que
-            faz um punhado de pontos chapados parecer uma bolinha. */}
-        {Array.from({ length: PONTOS }, (_, i) => {
-          const r = RAIO * Math.sqrt((i + 0.5) / PONTOS);
-          return (
-            <i
-              key={i}
-              style={
-                {
-                  "--a": `${((i * AUREO) % 360).toFixed(1)}deg`,
-                  "--r": `${r.toFixed(2)}px`,
-                  "--i": i,
-                  "--o": (1 - 0.55 * (r / RAIO)).toFixed(2),
-                } as React.CSSProperties
-              }
-            />
-          );
-        })}
-      </span>
-    );
-
-  if (arte === "codigo")
-    return (
-      <span className="icone icone-codigo" aria-hidden>
-        <b>&lt;</b>
-        <b>/</b>
-        <b>&gt;</b>
-      </span>
-    );
-
-  /*
-   * O + é DESENHADO, e não o caractere "+" — glifo de fonte não fica no
-   * centro da própria caixa, então girando ele o eixo cai fora do
-   * cruzamento e o sinal bamboleia em vez de rodar.
-   *
-   * Repare que não há filho nenhum aqui: os dois traços são PINTADOS na
-   * mesma caixa, pelo CSS. Já foram dois elementos, e o problema era que
-   * cada um arredondava pra grade de pixels por conta própria — dava pra
-   * um ganhar meio pixel de um lado e o outro do outro, e a cruz saía
-   * desencontrada mesmo com a geometria exata. Pintados juntos, eles não
-   * têm como discordar.
-   */
-  return <span className="icone icone-mais" aria-hidden />;
-}
-
-function ItemNav({
-  arte,
-  rotulo,
-  passo,
-  semDestino,
-  aoClicar,
-}: {
-  arte: Arte;
-  rotulo: string;
-  passo?: number;
-  semDestino?: boolean;
-  aoClicar?: () => void;
-}) {
-  return (
-    <button
-      className="item-nav"
-      style={{ "--passo": passo ?? 0 } as React.CSSProperties}
-      onClick={aoClicar}
-      title={semDestino ? "Ainda não existe" : undefined}
-      /*
-       * O preenchimento nasce ONDE O MOUSE ENTROU, não no meio do botão.
-       * É o mesmo truque do <BotaoIVE> da landing: o JS só anota a
-       * coordenada numa variável CSS, e quem cresce o círculo é a
-       * transição. Sem isso o efeito é o mesmo pra qualquer entrada e
-       * perde a graça — a mão do usuário é que dá a direção.
-       */
-      onMouseMove={(e) => {
-        const r = e.currentTarget.getBoundingClientRect();
-        e.currentTarget.style.setProperty("--x", `${e.clientX - r.left}px`);
-        e.currentTarget.style.setProperty("--y", `${e.clientY - r.top}px`);
-      }}
-    >
-      <Icone arte={arte} />
-      <span>{rotulo}</span>
-    </button>
-  );
-}
-
-/* --- personalizar ---------------------------------------------------- */
-
-/**
- * Você escolhe só o FUNDO. A cor do texto sai calculada pela luminância
- * dele (ver tema.ts), e painel, borda e tons apagados saem de color-mix
- * no CSS. Por isso não existe "tema claro" e "tema escuro" como código
- * separado — existe uma cor, e o resto obedece.
- *
- * Cada amostra mostra a letra na cor de texto que aquele fundo vai gerar,
- * então dá pra ver o contraste antes de clicar.
- */
-function Personalizar({
-  saude,
-  pref,
-  aoTrocarVoz,
-}: {
-  saude: api.Saude | null;
-  pref: voz.Preferencias;
-  aoTrocarVoz: (p: voz.Preferencias) => void;
-}) {
-  const [aberto, setAberto] = useState(false);
-  const [fundo, setFundo] = useState(tema.carregar);
-
-  const doPiper = saude?.fala_vozes ?? [];
-  const temVoz = doPiper.length > 0;
-  const vozEscolhida = pref.voz || saude?.fala_padrao || doPiper[0]?.nome || "";
-  const vozAtual = doPiper.find((v) => v.nome === vozEscolhida);
-
-  function trocar(novo: string) {
-    setFundo(novo);
-    tema.aplicar(novo);
-  }
-
-  return (
-    <>
-      {aberto && (
-        <div className="tema">
-          <h3>Cor de fundo</h3>
-          <div className="amostras">
-            {tema.TEMAS.map((t) => (
-              <button
-                key={t.fundo}
-                className={fundo === t.fundo ? "escolhido" : ""}
-                style={{ background: t.fundo, color: tema.textoPara(t.fundo) }}
-                onClick={() => trocar(t.fundo)}
-                title={t.nome}
-                aria-label={t.nome}
-              >
-                A
-              </button>
-            ))}
-          </div>
-          <label className="livre">
-            <input
-              type="color"
-              value={fundo}
-              onChange={(e) => trocar(e.target.value)}
-            />
-            <span>qualquer outra cor</span>
-          </label>
-
-          <h3 style={{ marginTop: 16 }}>Voz</h3>
-          {!temVoz ? (
-            <p className="dica" style={{ padding: 0 }}>
-              Nenhuma voz baixada. Rode, na pasta do projeto:
-              <br />
-              <code>python -m piper.download_voices pt_BR-faber-medium
-              --download-dir vozes</code>
-            </p>
-          ) : (
-            <>
-              <label className="alternar">
-                <input
-                  type="checkbox"
-                  checked={pref.auto}
-                  onChange={(e) => aoTrocarVoz({ ...pref, auto: e.target.checked })}
-                />
-                <span>Falar as respostas automaticamente</span>
-              </label>
-
-              {/* Lista rasa: há uma voz de cada gênero, e agrupar duas
-                  opções por motor era mais moldura que conteúdo. O aviso
-                  de lentidão continua existindo — virou a linha abaixo,
-                  que fala só da voz escolhida. */}
-              <select
-                className="seletor-voz"
-                value={pref.voz || saude?.fala_padrao || doPiper[0]?.nome}
-                onChange={(e) => aoTrocarVoz({ ...pref, voz: e.target.value })}
-              >
-                {doPiper.map((v) => (
-                  <option key={v.nome} value={v.nome}>
-                    {v.genero === "f" ? "Feminina" : "Masculina"}
-                  </option>
-                ))}
-              </select>
-
-              {vozAtual && !vozAtual.rapida && (
-                <p className="dica" style={{ padding: "6px 0 0" }}>
-                  Esta voz leva alguns segundos por frase. Boa para frase
-                  curta.
-                </p>
-              )}
-
-              <label className="ritmo">
-                <span>ritmo</span>
-                <input
-                  type="range"
-                  min={0.7}
-                  max={1.6}
-                  step={0.05}
-                  value={pref.ritmo}
-                  onChange={(e) =>
-                    aoTrocarVoz({ ...pref, ritmo: Number(e.target.value) })
-                  }
-                />
-                <b>{pref.ritmo.toFixed(2)}×</b>
-              </label>
-
-              <button
-                className="testar"
-                onClick={() => voz.falar(amostra(vozEscolhida), pref)}
-              >
-                ▶ ouvir uma amostra
-              </button>
-            </>
-          )}
-        </div>
-      )}
-      <button
-        className={`linha ${aberto ? "aberta" : ""}`}
-        onClick={() => setAberto((a) => !a)}
-        aria-expanded={aberto}
-      >
-        <span className="icone">◐</span>
-        <span>Personalizar</span>
-      </button>
-    </>
-  );
-}
-
 /* --- área principal -------------------------------------------------- */
 
 type AoResponder = (
@@ -891,7 +619,10 @@ type AoResponder = (
 
 function Principal({
   mensagens,
-  rodando,
+  expressao,
+  trabalhando,
+  pergunta,
+  local,
   trilha,
   modo,
   nome,
@@ -900,7 +631,11 @@ function Principal({
   caixa,
 }: {
   mensagens: Mensagem[];
-  rodando: boolean;
+  expressao: Expressao;
+  trabalhando: boolean;
+  /** O id da pergunta que espera resposta, se houver uma. */
+  pergunta: number | null;
+  local: boolean;
   trilha: string[];
   modo: api.Modo;
   nome: string;
@@ -910,14 +645,17 @@ function Principal({
 }) {
   const vazio = mensagens.length === 0;
   const fim = useRef<HTMLDivElement>(null);
-  // Com um cartão aberto quem está devendo resposta é a pessoa, não a IVE.
-  const esperando = mensagens.some(
-    (m) => (m.tipo === "plano" || m.tipo === "pergunta") && m.pergunta && !m.decisao,
-  );
-
   useEffect(() => {
-    fim.current?.scrollIntoView({ behavior: "smooth" });
-  }, [mensagens.length, rodando, trilha.length]);
+    const cartao = fim.current?.parentElement?.querySelector<HTMLElement>(".cartao.espera");
+    if (!cartao) {
+      fim.current?.scrollIntoView({ behavior: "smooth" });
+      return;
+    }
+    // Cabendo, os botões ficam à vista. Não cabendo, começa do começo: quem
+    // visse só os botões aprovaria sem ler.
+    const tela = cartao.closest(".conversa")!.clientHeight;
+    cartao.scrollIntoView({ behavior: "smooth", block: cartao.offsetHeight < tela - 48 ? "end" : "start" });
+  }, [mensagens.length, trilha.length, pergunta]);
 
   /*
    * A caixa fica no MESMO lugar da árvore com e sem conversa. Se ela morasse
@@ -927,32 +665,27 @@ function Principal({
   return (
     <main className={`principal ${vazio ? "hero" : ""}`}>
       {vazio ? (
-        <Recepcao nome={nome} />
+        <Recepcao nome={nome} expressao={expressao} />
       ) : (
-        <div className="conversa">
+        <div className="conversa"><div className="mensagens">
           {mensagens.map((m, i) => (
             <Balao key={i} m={m} modo={modo} aoFalar={aoFalar} aoResponder={aoResponder} />
           ))}
-          {rodando && (
-            // O balão em andamento: a trilha ao vivo do que a IVE está
-            // fazendo, linha por linha, até a resposta chegar.
-            <div className="balao ive andamento">
-              {trilha.length > 0 && (
-                <ul className="trilha">
-                  {trilha.map((linha, i) => (
-                    <li key={i} title={linha.trim()}>{linha.trim()}</li>
-                  ))}
-                </ul>
-              )}
-              <div className="pensando">
-                {esperando ? "Esperando a sua resposta no cartão." : "pensando…"}
-              </div>
-            </div>
+          {trilha.length > 0 && (
+            // Ao vivo, linha por linha, até a resposta chegar.
+            <ul className="trilha" aria-label="O que a IVE está fazendo">
+              {trilha.map((linha, i) => (
+                <li key={i} title={linha.trim()}>{linha.trim()}</li>
+              ))}
+            </ul>
           )}
           <div ref={fim} />
-        </div>
+        </div></div>
       )}
-      <div className="ancora sobe">{caixa}</div>
+      <div className="ancora sobe">
+        {!vazio && <Presenca expressao={expressao} trabalhando={trabalhando} local={local} />}
+        {caixa}
+      </div>
     </main>
   );
 }
@@ -972,7 +705,7 @@ function Balao({
     return <div className="balao voce">{m.texto}</div>;
 
   if (m.tipo === "erro")
-    return <div className="balao erro">{m.texto}</div>;
+    return <div className="balao situacao problema" role="alert">{m.texto}</div>;
 
   if (m.tipo === "aviso")
     return <div className="balao aviso">{m.texto}</div>;
@@ -1019,7 +752,7 @@ function Balao({
             title="Ouvir esta resposta"
             aria-label="Ouvir esta resposta"
           >
-            ▶
+            <Traco d={CAIXA_DE_SOM} tamanho={15} />
           </button>
         )}
       </div>
@@ -1032,9 +765,7 @@ function Balao({
 function TelaDeErro({ mensagem }: { mensagem: string }) {
   return (
     <div className="erro-inicial">
-      <div className="marca-centrada">
-        <Marca altura={40} />
-      </div>
+      <Marca altura={40} />
       <p>A IVE não respondeu. Ligue o servidor dela e recarregue a página.</p>
       <pre>
         cd C:\Users\UP\OneDrive\Desktop\.IVE\project-ive{"\n"}

@@ -6,7 +6,7 @@
  * nada de React: só tipos e fetch.
  *
  * A separação das duas famílias está aqui de propósito:
- *   executar()          → passa pelo modelo (intenção vaga)
+ *   mandarMensagem()    → passa pelo modelo (intenção vaga)
  *   chamarFerramenta()  → chama a automação direto (intenção exata)
  */
 
@@ -117,10 +117,9 @@ export const historico = () => pedir<Execucao[]>("/historico");
 /**
  * Ações de MUNDO que esta interface libera sem perguntar.
  *
- * O servidor nega toda ação de mundo por padrão. No /executar (o modo voz)
- * não há como confirmar no meio da execução, então a autorização vem
- * antes, no pedido, e vale só pra ele. Na sessão a lista também vale, para
- * a pessoa não precisar clicar "sim" a cada música.
+ * O servidor nega toda ação de mundo por padrão, e na sessão ele pergunta
+ * antes de cada uma. Esta lista existe para a pessoa não precisar clicar
+ * "sim" a cada música.
  *
  * A lista NÃO vale para escrita em rascunho (planilha): essa é decidida
  * olhando o plano, e o servidor ignora qualquer nome dela aqui.
@@ -135,18 +134,6 @@ export const historico = () => pedir<Execucao[]>("/historico");
  * escrever o nome dela aqui, de propósito.
  */
 const ESCRITAS_LIBERADAS = ["tocar_musica"];
-
-/** Passa pelo modelo. Custa tokens e demora. `modelo` sobrescreve o padrão. */
-export const executar = (texto: string, modelo?: Modelo | null) =>
-  pedir<Resultado>("/executar", {
-    method: "POST",
-    body: JSON.stringify({
-      texto,
-      motor: modelo?.motor ?? null,
-      modelo: modelo?.modelo ?? null,
-      permitir: ESCRITAS_LIBERADAS,
-    }),
-  });
 
 /** Não passa pelo modelo. Instantâneo e de graça. */
 export const chamarFerramenta = (nome: string, entrada: Record<string, unknown>) =>
@@ -190,9 +177,9 @@ export async function ouvir(audio: Blob): Promise<Transcricao> {
 
 /* --- sessão: a conversa de vários turnos ------------------------------ */
 /*
- * O /executar é um turno só. A sessão é a conversa: a IVE propõe um plano,
- * espera você aprovar, pergunta no meio, para quando você manda. O turno
- * roda no servidor, e a tela acompanha por SSE (ouvirSessao).
+ * A sessão é a conversa: a IVE propõe um plano, espera você aprovar,
+ * pergunta no meio, para quando você manda. O turno roda no servidor, e a
+ * tela acompanha por SSE (ouvirSessao). A voz usa esta mesma sessão.
  *
  * Os tipos abaixo espelham ive/plano.py e ive/sessao.py. Se mudar lá,
  * muda aqui.
@@ -243,6 +230,7 @@ export type ResultadoTurno = Omit<Resultado, "trilha">;
 export type Evento = { n: number } & (
   | { tipo: "estado"; estado: EstadoSessao }
   | { tipo: "trilha"; texto: string }
+  | { tipo: "ferramenta"; nome: string; fase: "comecou" | "terminou" }
   | { tipo: "plano"; plano: Plano }
   | { tipo: "pergunta"; pergunta: Pergunta }
   | { tipo: "pergunta_respondida"; id: number; aprovado: boolean }

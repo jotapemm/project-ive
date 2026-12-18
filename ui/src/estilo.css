@@ -1,1277 +1,416 @@
+@import "@fontsource-variable/archivo/wdth.css";
+@import "@fontsource-variable/jetbrains-mono";
+
+/*
+ * A identidade é a da iPEX (o manual da marca mora no site dela).
+ *
+ * O ROXO É A ÚNICA COR. Ele é o ponto: o pingo da marca, o fim de uma frase
+ * grande, o cursor, o foco, a seleção e a IVE quando espera pela pessoa.
+ * Todo o resto é branco sobre preto, inclusive o botão principal.
+ *
+ * Verde, amarelo e vermelho não são cor de texto nem de botão: só aparecem
+ * como um quadradinho de situação, sempre com o nome escrito ao lado.
+ */
 :root {
-  /*
-   * DUAS cores mandam em tudo. O tema.ts sobrescreve as duas em runtime —
-   * você escolhe o fundo, e o texto vem calculado pela luminância dele.
-   *
-   * Todo o resto abaixo é mistura entre essas duas. É por isso que trocar
-   * o fundo repinta a interface inteira, e é por isso que não existe uma
-   * lista de cores por tema pra alguém esquecer de atualizar.
-   */
-  --fundo: #0d0d13;
+  --fundo: #050509;
+  --painel: #0b0b12;
+  --item: #15151f;
+  --item-quente: #1f1f2c;
+  --borda: #2c2c3b;
+  --borda-forte: #3a3a4c;
+
   --texto: #f2f2f7;
+  --fraco: #a3a3b3;
+  --apagado: #8a8a9c;
 
-  --painel:      color-mix(in srgb, var(--fundo) 93%, var(--texto));
-  --item:        color-mix(in srgb, var(--fundo) 88%, var(--texto));
-  --item-quente: color-mix(in srgb, var(--fundo) 80%, var(--texto));
-  --borda:       color-mix(in srgb, var(--fundo) 84%, var(--texto));
-  /* As proporções destes dois vêm do tema.ts e mudam conforme o fundo
-     seja claro ou escuro — ver o comentário lá. Os valores abaixo são só
-     o fallback pro caso do JS não ter rodado ainda. */
-  --fraco:       color-mix(in srgb, var(--texto) var(--mix-fraco, 68%), var(--fundo));
-  --apagado:     color-mix(in srgb, var(--texto) var(--mix-apagado, 52%), var(--fundo));
+  --roxo: #8257f5;
+  --roxo-texto: #a08cff; /* o roxo quando vira letra ou linha fina */
 
-  /* As cores de sinal também misturam com o texto: num fundo claro elas
-     escurecem sozinhas, senão sumiriam. */
-  --acento: color-mix(in srgb, #8257f5 74%, var(--texto));
-  --sobre-acento: #15151c; /* o tema.ts troca conforme o fundo */
-  --ok:     color-mix(in srgb, #2fa85b 74%, var(--texto));
-  --alerta: color-mix(in srgb, #c9821a 76%, var(--texto));
-  --erro:   color-mix(in srgb, #d64545 76%, var(--texto));
+  --certo: #3dbe7a;
+  --atencao: #e8b43a;
+  --problema: #f0524a;
 
-  --raio: 14px;
+  --raio: 10px;
+  --raio-p: 7px;
+  --pouso: cubic-bezier(.16, 1, .3, 1);
 
-  /* Um tempo só para o recolhimento da barra. A área principal segue o
-     mesmo relógio porque é o próprio layout que a move — mexer aqui muda
-     os dois de uma vez, e eles nunca saem de sincronia. */
-  --tempo-barra: .38s;
-  --curva-barra: cubic-bezier(.22, 1, .36, 1);
+  --letra: "Archivo Variable", "Segoe UI", sans-serif;
+  --numero: "JetBrains Mono Variable", Consolas, monospace;
 
-  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-family: var(--letra);
   color-scheme: dark;
+  accent-color: var(--roxo);
 }
 
 * {
   box-sizing: border-box;
-  /* Barra de rolagem da mesma cor do resto, e não a do Windows. */
   scrollbar-width: thin;
-  scrollbar-color: var(--item-quente) transparent;
+  scrollbar-color: var(--borda-forte) transparent;
 }
 
-::selection {
-  background: color-mix(in srgb, var(--acento) 40%, transparent);
-}
+::selection { background: var(--roxo); color: #fff; }
+
+:focus-visible { outline: 2px solid var(--roxo-texto); outline-offset: 2px; }
 
 body {
   margin: 0;
   background: var(--fundo);
   color: var(--texto);
-  font-size: 14px;
-  line-height: 1.55;
+  font-size: 15px;
+  line-height: 1.5;
   -webkit-font-smoothing: antialiased;
-  /* Suaviza a troca de tema em vez de piscar de uma cor pra outra. */
-  transition: background-color .28s ease, color .28s ease;
 }
 
-/* --- cascata: aparição escalonada, no espírito do iOS ---------------- */
+h1, h2, h3, h4, p { margin: 0; }
+button { font: inherit; color: inherit; cursor: pointer; }
+button:disabled { cursor: default; }
+input, textarea, select { font: inherit; color: inherit; }
+code, pre { font-family: var(--numero); font-size: .86em; }
 
-@keyframes ive-cascata {
-  from { opacity: 0; transform: translateY(9px) scale(.96); }
-  to   { opacity: 1; transform: none; }
+.rosto { display: block; flex: none; overflow: visible; }
+
+/* O ponto que fecha as frases grandes. */
+.ponto {
+  display: inline-block;
+  width: .16em;
+  height: .16em;
+  margin-left: .05em;
+  background: var(--roxo);
 }
 
-/*
- * `backwards` é o que faz virar cascata e não pisca-pisca: durante o
- * atraso o item já fica no estado inicial (invisível), em vez de aparecer
- * inteiro e só então começar a animar.
- *
- * A curva tem um leve passar-do-ponto no fim — é o "pop" que o iOS dá.
- */
-.cascata > * {
-  animation: ive-cascata .5s cubic-bezier(.21, 1.28, .36, 1) backwards;
-  animation-delay: calc(var(--passo, 0) * 55ms);
+.colado { white-space: nowrap; }
+
+/* Quadradinho de situação, com o nome dela ao lado. */
+.situacao::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 9px;
+  background: var(--atencao);
+  vertical-align: .06em;
 }
 
-/*
- * A área de rolagem entra numa onda só, continuando a contagem dos 3
- * itens do menu.
- *
- * Já foram três ondas, quando aqui moravam as ações diretas e o cardápio:
- * eram 8 elementos, e escalonar um por um daria quase meio segundo de
- * atraso acumulado. Com as duas seções fora, sobrou "Conversas" e a linha
- * de vazio — dividir dois elementos em ondas seria cerimônia.
- */
-.rolagem.cascata > * { --passo: 3; }
+.situacao.problema::before { background: var(--problema); }
 
-@media (prefers-reduced-motion: reduce) {
-  body { transition: none; }
-  .cascata > * { animation: none; }
-
-  /* Os ícones da barra continuam mudando de ESTADO no hover — o que sai
-     é o caminho até ele: nada gira, nada estoura, nada se redigita. */
-  .item-nav,
-  .item-nav::before,
-  .item-nav .icone,
-  .icone-pingo .glifo,
-  .icone-pingo i { transition: none; }
-
-  .item-nav:hover .icone-mais,
-  .item-nav:hover .icone-codigo b { animation: none; }
-}
-
-code,
-pre,
-textarea,
-select {
-  font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
-}
-
-button {
-  font: inherit;
-  cursor: pointer;
-}
-
-button:disabled {
-  cursor: default;
+.etiqueta {
+  display: block;
+  font-size: 12.5px;
+  color: var(--apagado);
 }
 
 .janela {
   display: flex;
   height: 100vh;
-  gap: 0;
-  padding: 12px;
   /* À frente das ondas do fundo. */
   position: relative;
   z-index: 1;
 }
 
-/* --- barra lateral --------------------------------------------------- */
+/* --- área principal --------------------------------------------------- */
 
-/*
- * O recolhimento antes estava seco, e o motivo era simples: `width: auto`
- * não transiciona. O navegador não tem como interpolar até um valor que
- * ele só descobre depois de fazer o layout.
- *
- * Com largura e altura EXPLÍCITAS nos dois estados, os dois animam. E
- * como a área principal é `flex: 1`, ela recalcula a cada quadro junto —
- * então a caixa de texto desliza para a esquerda no mesmo tempo, sem
- * precisar de uma segunda animação para sincronizar.
- *
- * `align-self: flex-start` fixo (e não só no recolhido) é o que permite a
- * altura ser uma propriedade animável em vez de vir do `stretch` do pai.
- */
-.barra {
-  /* O respiro da barra vira variável porque o rodapé precisa CANCELAR
-     ele pra que o divisor atravesse a barra de ponta a ponta. Sem isso,
-     o valor estaria escrito em dois lugares e um dia sairiam de sincronia. */
-  --pad-barra: 12px;
-
-  width: 278px;
-  height: 100%;
-  flex: none;
-  align-self: flex-start;
+.principal {
+  flex: 1;
   display: flex;
   flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  padding: 0 32px;
+}
+
+.principal.hero { justify-content: center; }
+
+.recepcao,
+.mensagens,
+.ancora { width: 100%; max-width: 760px; }
+
+/* --- a chegada: o rosto, a saudação e a caixa ------------------------- */
+
+.recepcao { margin-bottom: 36px; }
+.recepcao > * { width: fit-content; }
+
+.recepcao h1 {
+  margin-top: 26px;
+  font-size: clamp(38px, 5.4vw, 68px);
+  font-weight: 800;
+  font-stretch: 80%;
+  line-height: .98;
+  letter-spacing: -.02em;
+  word-spacing: .05em;
+  text-wrap: balance;
+}
+
+/*
+ * A saudação e a caixa sobem e param. Na primeira vez esperam o pingo virar
+ * rosto: é um acontecimento só, e não três.
+ *
+ * `backwards` esconde a peça só durante a espera dela. Se a animação não
+ * rodar por qualquer motivo, tudo aparece no lugar.
+ */
+.sobe { animation: ive-sobe .8s var(--pouso) backwards; }
+.hero > .ancora { animation-delay: 110ms; }
+
+@keyframes ive-sobe {
+  from { opacity: 0; transform: translateY(40px); }
+}
+
+/* --- a conversa -------------------------------------------------------- */
+
+/* A rolagem é da área inteira, e não da coluna do texto: a barra fica na
+   beirada da janela, onde a mão procura. */
+.conversa {
+  flex: 1;
+  min-height: 0;
+  align-self: stretch;
+  margin: 0 -32px;
+  padding: 32px 32px 12px;
+  overflow-y: auto;
+  scrollbar-gutter: stable both-edges; /* senão a barra empurra o texto para fora do eixo da caixa */
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.ancora { padding-bottom: 24px; }
+.hero .ancora { padding-bottom: 6vh; }
+
+.balao { margin-bottom: 26px; }
+
+.balao.voce {
+  width: fit-content;
+  max-width: 78%;
+  margin-left: auto;
+  padding: 10px 15px;
+  background: var(--item);
+  border: 1px solid var(--borda);
+  border-radius: var(--raio);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.balao .texto {
+  max-width: 70ch;
+  font-size: 16px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.balao.aviso { color: var(--fraco); font-size: 14px; }
+
+.balao pre {
+  margin: 8px 0 0;
+  max-height: 320px;
+  padding: 12px 14px;
+  overflow: auto;
   background: var(--painel);
   border: 1px solid var(--borda);
   border-radius: var(--raio);
-  padding: var(--pad-barra);
-  overflow: hidden;
-  transition:
-    width var(--tempo-barra) var(--curva-barra),
-    height var(--tempo-barra) var(--curva-barra),
-    padding var(--tempo-barra) var(--curva-barra),
-    background-color var(--tempo-barra) ease,
-    border-color var(--tempo-barra) ease;
-}
-
-/* O conteúdo some antes da caixa terminar de encolher — se sumisse junto,
-   dava pra ver texto sendo espremido no meio do caminho. */
-.barra > *:not(.hamburguer) {
-  transition: opacity calc(var(--tempo-barra) * .45) ease, visibility 0s;
-}
-
-/*
- * Recolhido = só o ≡ no canto.
- *
- * Antes encolhia só na horizontal e sobrava uma coluna estreita e alta
- * ocupando a tela toda. `align-self: flex-start` é o que solta a barra do
- * `stretch` do flex pai e deixa ela ter a altura do próprio conteúdo.
- */
-/* 36 = os 34px do botão + 1px de borda de cada lado. */
-.barra.recolhida {
-  width: 36px;
-  height: 36px;
-  /* Zera a variável, não a propriedade: assim o rodapé, que se estica
-     pelo negativo dela, encolhe junto em vez de vazar pra fora. */
-  --pad-barra: 0px;
-  padding: 0;
-  background: transparent;
-  border-color: transparent;
-}
-
-/* opacity em vez de `display: none`: display é instantâneo e faz o
-   conteúdo sumir de estalo. O `overflow: hidden` da barra é quem recorta
-   o que sobra enquanto a caixa encolhe. A visibilidade só desliga DEPOIS
-   do fade, senão o teclado ainda alcançaria o que está invisível. */
-.barra.recolhida > *:not(.hamburguer) {
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
-  transition:
-    opacity calc(var(--tempo-barra) * .45) ease,
-    visibility 0s calc(var(--tempo-barra) * .45);
-}
-
-.barra.recolhida .hamburguer {
-  margin-bottom: 0;
-}
-
-.hamburguer {
-  width: 34px;
-  height: 34px;
-  flex: none;
-  display: grid;
-  place-items: center;
-  background: var(--item);
-  color: var(--fraco);
-  border: 1px solid var(--borda);
-  border-radius: 9px;
-  font-size: 15px;
-  margin-bottom: 18px;
-}
-
-.hamburguer:hover {
-  color: var(--texto);
-}
-
-.nav {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-/*
- * Os três itens do menu.
- *
- * Em repouso eles não são caixa nenhuma: fundo transparente, ou seja, a
- * cor da própria barra. O botão só se MATERIALIZA quando a mão chega — e
- * chega pelo ponto por onde o mouse entrou, não pelo meio.
- *
- * Quem faz isso é um círculo que cresce a partir da coordenada que o
- * React anotou em --x/--y (ver ItemNav no App.tsx). É o mesmo efeito do
- * <BotaoIVE> da landing, com uma diferença: lá o círculo é branco, aqui
- * ele é a --item-quente, que já era a cor de hover deste botão. Assim o
- * estado final é exatamente o de antes; o que mudou é como se chega nele.
- *
- * `isolation: isolate` cria o contexto de empilhamento que segura o
- * z-index:-1 do círculo atrás do texto — sem ele o círculo afundaria
- * atrás da barra inteira e ninguém veria nada.
- */
-.item-nav {
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  width: 100%;
-  padding: 7px 10px;
-  background: transparent;
-  color: var(--fraco);
-  border: 0;
-  border-radius: 8px;
-  text-align: left;
-  transition: color .25s ease;
-}
-
-.item-nav::before {
-  content: "";
-  position: absolute;
-  top: var(--y, 50%);
-  left: var(--x, 50%);
-  width: 0;
-  height: 0;
-  background: var(--item-quente);
-  border-radius: 50%;
-  transform: translate(-50%, -50%);
-  transition: width .4s ease, height .4s ease;
-  z-index: -1;
-}
-
-/* 560px cobre a diagonal do botão a partir de qualquer ponto dele —
-   entrando pela quina, o círculo ainda alcança a quina oposta. */
-.item-nav:hover::before {
-  width: 560px;
-  height: 560px;
-}
-
-.item-nav:hover {
-  color: var(--texto);
-}
-
-.item-nav .icone {
-  width: 20px;
-  flex: none;
-  display: grid;
-  place-items: center;
-  color: var(--apagado);
-  font-size: 12px;
-  line-height: 1;
-  transition: color .25s ease;
-}
-
-.item-nav:hover .icone {
-  color: var(--texto);
-}
-
-/* --- ícone: o + ------------------------------------------------------ */
-
-/*
- * O + é PINTADO, não é o caractere (ver o porquê no App.tsx) e não são
- * dois elementos.
- *
- * São dois degradês chapados na mesma caixa, os dois posicionados em
- * `center`. Já foram dois <i> centralizados por conta própria, e isso
- * tinha um defeito que régua nenhuma pega: cada caixa arredonda pra
- * grade de pixels sozinha, então uma podia ganhar meio pixel pra um lado
- * e a outra pro outro. A geometria media exata e a cruz saía
- * desencontrada. Pintados na mesma caixa, pelo mesmo `center`, eles não
- * têm como discordar.
- *
- * Os números são PARES de propósito. Numa caixa de 20px, um traço de 2px
- * centralizado ocupa de 9 a 11 e um braço de 12px vai de 4 a 16 — tudo
- * em pixel inteiro, sem meia borda transparente pra suavizar. Com 11 ou
- * 1,5 as pontas caem no meio do pixel e o traço fica lavado.
- *
- * `.item-nav` na frente não é enfeite: `.item-nav .icone` tem
- * especificidade maior que uma classe sozinha, e sem isso as regras aqui
- * seriam escritas, lidas e ignoradas.
- */
-.item-nav .icone-mais {
-  height: 20px;
-  background:
-    linear-gradient(currentColor, currentColor) center / 10px 2px no-repeat,
-    linear-gradient(currentColor, currentColor) center / 2px 10px no-repeat;
-}
-
-/*
- * Hover do +: ele VEM PRA FRENTE primeiro, e só depois gira.
- *
- * Os dois passos são uma animação só, e não duas com atraso: ambos mexem
- * em `transform`, e duas animações disputando a mesma propriedade fazem a
- * última ganhar e a primeira simplesmente não acontecer. Em keyframe o
- * passo a passo fica explícito — 0,28s de aproximação, 1s de volta
- * completa, 0,17s de retorno.
- */
-@keyframes ive-mais {
-  0% {
-    transform: scale(1) rotate(0deg);
-    animation-timing-function: cubic-bezier(.2, 1.5, .4, 1);
-  }
-
-  19% {
-    transform: scale(1.5) rotate(0deg);
-    animation-timing-function: cubic-bezier(.5, 0, .3, 1);
-  }
-
-  88% {
-    transform: scale(1.5) rotate(360deg);
-    animation-timing-function: ease-out;
-  }
-
-  100% {
-    transform: scale(1) rotate(360deg);
-  }
-}
-
-.item-nav:hover .icone-mais {
-  animation: ive-mais 1.45s;
-}
-
-/* --- ícone: a explosão do pingo -------------------------------------- */
-
-/*
- * O glifo é o pingo da marca. Ele encolhe e some; os pontinhos saem do centro e param formando um
- * círculo pequeno dentro do botão.
- *
- * É TRANSIÇÃO e não animação de propósito: assim a volta acontece sozinha
- * quando o mouse sai, e os pontos se RECOLHEM pro centro em vez de
- * piscarem de volta no lugar.
- */
-.item-nav .icone-pingo {
-  position: relative;
-  font-size: 15px;
-  font-weight: 700;
-}
-
-.icone-pingo .glifo {
-  width: 8px;
-  height: 8px;
-  background: currentColor;
-  transition: transform .3s ease, opacity .25s ease;
-}
-
-.item-nav:hover .icone-pingo .glifo {
-  transform: scale(.2);
-  opacity: 0;
-}
-
-/* Ângulo, raio e brilho são de cada ponto (o App.tsx calcula); curva,
-   tempo e tamanho são iguais pra todos e estão aqui.
-   O atraso cresce com a ordem, e como o raio também cresce com ela, os
-   pontos de dentro partem primeiro: a bolinha se abre de dentro pra fora
-   em vez de aparecer pronta. */
-.icone-pingo i {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 1px;
-  height: 1px;
-  margin: -.5px 0 0 -.5px;
-  border-radius: 50%;
-  background: currentColor;
-  opacity: 0;
-  transform: rotate(var(--a)) translateX(0);
-  transition:
-    transform .45s cubic-bezier(.18, 1.3, .4, 1),
-    opacity .3s ease;
-  transition-delay: calc(var(--i) * 7ms);
-}
-
-.item-nav:hover .icone-pingo i {
-  opacity: var(--o);
-  transform: rotate(var(--a)) translateX(var(--r));
-}
-
-/* --- ícone: o </> se redigitando ------------------------------------- */
-
-/*
- * A sequência é  </>  →  </  →  <  →  (nada)  →  <  →  </  →  </>
- *
- * Sete quadros de 200ms. Cada caractere tem a própria janela de ausência,
- * e as três janelas são encaixadas uma dentro da outra: o > some primeiro
- * e volta por último, o < some por último e volta primeiro. É isso que
- * faz parecer backspace, e não três coisas piscando fora de hora.
- *
- * CENTRALIZADO, como os outros dois ícones — senão a coluna entorta: o
- * </> é o mais largo dos três, e alinhado à esquerda ele encostava na
- * borda da caixa, começando 4px antes do + e do pingo.
- *
- * Não há risco de sanfona nisso: a animação mexe só em `opacity`, então
- * cada caractere segura o próprio lugar mesmo invisível, e a largura do
- * grupo nunca muda. (Se um dia isso virar `display` ou `width`, aí sim o
- * alinhamento à esquerda passa a ser necessário.)
- */
-.item-nav .icone-codigo {
-  grid-auto-flow: column;
-  justify-content: center;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 11px;
-  font-weight: 500;
-}
-
-@keyframes ive-cod-abre {
-  0%, 42.8% { opacity: 1; }
-  42.9%, 57% { opacity: 0; }
-  57.1%, 100% { opacity: 1; }
-}
-
-@keyframes ive-cod-barra {
-  0%, 28.5% { opacity: 1; }
-  28.6%, 71.3% { opacity: 0; }
-  71.4%, 100% { opacity: 1; }
-}
-
-@keyframes ive-cod-fecha {
-  0%, 14.2% { opacity: 1; }
-  14.3%, 85.6% { opacity: 0; }
-  85.7%, 100% { opacity: 1; }
-}
-
-.item-nav:hover .icone-codigo b:nth-child(1) { animation: ive-cod-abre 1.4s; }
-.item-nav:hover .icone-codigo b:nth-child(2) { animation: ive-cod-barra 1.4s; }
-.item-nav:hover .icone-codigo b:nth-child(3) { animation: ive-cod-fecha 1.4s; }
-
-.rolagem {
-  flex: 1;
-  overflow-y: auto;
-  margin-top: 18px;
-  min-height: 0;
-}
-
-.rolagem::-webkit-scrollbar {
-  width: 8px;
-}
-
-.rolagem::-webkit-scrollbar-thumb {
-  background: var(--item-quente);
-  border-radius: 4px;
-}
-
-.secao {
-  font-size: 11.5px;
-  font-weight: 500;
-  color: var(--fraco);
-  margin: 0 0 6px;
-  padding-left: 4px;
-}
-
-.rolagem .secao:not(:first-child) {
-  margin-top: 22px;
-}
-
-.dica,
-.vazio {
-  font-size: 11px;
-  color: var(--apagado);
-  margin: 0 0 10px;
-  padding-left: 4px;
-  line-height: 1.45;
-}
-
-/*
- * O divisor atravessa a barra INTEIRA.
- *
- * O rodapé sangra pra fora do respiro da barra pelo negativo da variável
- * e recompõe o mesmo valor como padding próprio: a linha passa a nascer e
- * morrer na borda, e o conteúdo fica onde sempre esteve. Sem isso ela
- * parava 12px antes de cada lado e ficava parecendo um traço solto no
- * meio do nada.
- */
-.rodape-barra {
-  border-top: 1px solid var(--borda);
-  margin: 10px calc(var(--pad-barra) * -1) 0;
-  padding: 10px var(--pad-barra) 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.linha {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  width: 100%;
-  background: transparent;
-  border: 0;
-  color: var(--fraco);
-  text-align: left;
-  padding: 6px 10px;
-  border-radius: 8px;
-}
-
-.linha:hover:not(:disabled) {
-  background: var(--item);
-  color: var(--texto);
-}
-
-.linha:disabled {
-  opacity: .5;
-}
-
-.linha.aberta {
-  background: var(--item);
-  color: var(--texto);
-}
-
-.linha .icone {
-  width: 14px;
-  flex: none;
-  text-align: center;
-  font-size: 13px;
-}
-
-/* --- painel de personalização ---------------------------------------- */
-
-.tema {
-  background: var(--item);
-  border: 1px solid var(--borda);
-  border-radius: 10px;
-  padding: 10px;
-  margin-bottom: 8px;
-}
-
-.tema h3 {
-  font-size: 10.5px;
-  letter-spacing: 1px;
-  text-transform: uppercase;
-  color: var(--apagado);
-  margin: 0 0 8px;
-  font-weight: 500;
-}
-
-.amostras {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 6px;
-}
-
-/* Cada amostra mostra o fundo E a letra na cor de texto que ele vai
-   gerar — dá pra ver o contraste antes de escolher. */
-.amostras button {
-  aspect-ratio: 1;
-  display: grid;
-  place-items: center;
-  border: 1px solid var(--borda);
-  border-radius: 7px;
-  font-size: 13px;
-  font-weight: 700;
-  line-height: 1;
-  padding: 0;
-  transition: transform .16s cubic-bezier(.21, 1.28, .36, 1), border-color .16s ease;
-}
-
-.amostras button:hover {
-  transform: scale(1.1);
-}
-
-.amostras button.escolhido {
-  border-color: var(--acento);
-  border-width: 2px;
-}
-
-.livre {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  margin-top: 10px;
-  font-size: 11.5px;
-  color: var(--fraco);
-  cursor: pointer;
-}
-
-.livre input {
-  width: 26px;
-  height: 26px;
-  padding: 0;
-  border: 1px solid var(--borda);
-  border-radius: 7px;
-  background: transparent;
-  cursor: pointer;
-}
-
-.livre input::-webkit-color-swatch-wrapper {
-  padding: 2px;
-}
-
-.livre input::-webkit-color-swatch {
-  border: 0;
-  border-radius: 5px;
-}
-
-/* --- voz -------------------------------------------------------------- */
-
-.alternar {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  font-size: 11.5px;
-  color: var(--fraco);
-  cursor: pointer;
-  margin-bottom: 9px;
-}
-
-.alternar input {
-  accent-color: var(--acento);
-  margin: 0;
-  flex: none;
-}
-
-.seletor-voz {
-  width: 100%;
-  background: var(--fundo);
-  color: var(--texto);
-  border: 1px solid var(--borda);
-  border-radius: 7px;
-  padding: 5px 7px;
-  font-size: 11.5px;
-  outline: none;
-}
-
-.ritmo {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 9px;
-  font-size: 11px;
-  color: var(--fraco);
-}
-
-.ritmo input {
-  flex: 1;
-  min-width: 0;
-  accent-color: var(--acento);
-}
-
-.ritmo b {
-  color: var(--texto);
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-}
-
-.testar {
-  width: 100%;
-  margin-top: 10px;
-  background: transparent;
-  color: var(--fraco);
-  border: 1px solid var(--borda);
-  border-radius: 7px;
-  padding: 5px;
-  font-size: 11.5px;
-}
-
-.testar:hover {
-  border-color: var(--acento);
-  color: var(--acento);
 }
 
 .rodape-balao {
   display: flex;
   align-items: center;
   gap: 10px;
+  min-height: 28px;
+  margin-top: 8px;
 }
+
+.rodape-balao .etiqueta { font: 12px/1.4 var(--numero); }
 
 .ouvir {
   flex: none;
-  width: 21px;
-  height: 21px;
+  width: 28px;
+  height: 28px;
   display: grid;
   place-items: center;
-  border: 1px solid var(--borda);
-  border-radius: 6px;
+  border: 0;
+  border-radius: var(--raio-p);
   background: transparent;
-  color: var(--apagado);
-  font-size: 9px;
-  opacity: 0;
-  transition: opacity .15s ease, color .15s ease, border-color .15s ease;
-}
-
-/* Só aparece no hover do balão: o botão é atalho, não decoração
-   permanente em toda resposta. */
-.balao.ive:hover .ouvir,
-.ouvir:focus-visible {
-  opacity: 1;
-}
-
-.ouvir:hover {
-  color: var(--acento);
-  border-color: var(--acento);
-}
-
-.usuario {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  background: var(--item);
-  border: 1px solid var(--borda);
-  border-radius: 10px;
-  padding: 7px 10px;
   color: var(--fraco);
-  font-size: 12px;
-  overflow: hidden;
-  white-space: nowrap;
+  transition: background-color .15s, color .15s;
 }
 
-.usuario:hover {
-  color: var(--texto);
-}
+.ouvir:hover { background: var(--item-quente); color: var(--texto); }
 
-.usuario input {
-  flex: 1;
-  min-width: 0;
-  background: transparent;
-  border: 0;
+/* O que ela está fazendo, linha por linha. Quem quiser o detalhe inteiro
+   para o mouse em cima. */
+.trilha {
+  margin: 0 0 20px;
   padding: 0;
-  color: var(--texto);
-  font: inherit;
-  outline: none;
-}
-
-.usuario:focus-within,
-.usuario:focus-visible {
-  outline: 2px solid var(--acento);
-  outline-offset: 1px;
-}
-
-/* Quadrado, como o pingo da marca. */
-.avatar {
-  width: 20px;
-  height: 20px;
-  flex: none;
-  display: grid;
-  place-items: center;
-  border-radius: 5px;
-  background: var(--item-quente);
-  font-size: 11px;
-  font-weight: 700;
-}
-
-/* --- área principal -------------------------------------------------- */
-
-.principal {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  padding: 0 24px;
-}
-
-.principal.hero {
-  align-items: center;
-  justify-content: center;
-}
-
-/* --- a chegada: marca, saudação e caixa ------------------------------ */
-
-.recepcao {
-  width: 100%;
-  max-width: 720px;
-  margin-bottom: 30px;
-}
-
-.recepcao > * {
-  width: fit-content;
-}
-
-.recepcao h1 {
-  margin: 26px 0 0;
-  font-size: clamp(26px, 3.4vw, 38px);
-  font-weight: 600;
-  line-height: 1.15;
-  letter-spacing: -.025em;
-  text-wrap: balance;
-}
-
-.apresentar {
-  display: flex;
-  gap: 8px;
-  margin-top: 18px;
-}
-
-.apresentar input {
-  width: 220px;
-  max-width: 60vw;
-  padding: 8px 12px;
-  background: var(--item);
-  border: 1px solid var(--borda);
-  border-radius: 10px;
-  color: var(--texto);
-  caret-color: var(--acento);
-  font: inherit;
-  outline: none;
-}
-
-.apresentar input:focus { border-color: var(--acento); }
-.apresentar input::placeholder { color: var(--apagado); opacity: 1; }
-
-.apresentar button {
-  padding: 8px 14px;
-  border: 0;
-  border-radius: 10px;
-  background: var(--acento);
-  color: var(--sobre-acento);
-  font-weight: 600;
-}
-
-.apresentar button:disabled { opacity: .45; }
-
-/*
- * A entrada: cada peça sobe e para, uma logo depois da outra. Saída
- * exponencial: quase todo o caminho no começo, e um pouso bem macio.
- *
- * `backwards` esconde a peça só durante a espera dela. Se a animação não
- * rodar por qualquer motivo, tudo aparece no lugar.
- */
-.sobe {
-  animation: ive-sobe .8s cubic-bezier(.22, 1, .36, 1) backwards;
-}
-
-.sobe:nth-child(2) { animation-delay: 70ms; }
-.sobe:nth-child(3) { animation-delay: 140ms; }
-.hero > .sobe { animation-delay: 170ms; }
-
-@keyframes ive-sobe {
-  from { opacity: 0; transform: translateY(56px); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .sobe { animation: none; }
-}
-
-.conversa {
-  flex: 1;
-  overflow-y: auto;
-  padding: 26px 0;
-}
-
-.conversa,
-.ancora {
-  width: 100%;
-  max-width: 720px;
-  margin: 0 auto;
-}
-
-.ancora {
-  padding-bottom: 22px;
-}
-
-.hero .ancora {
-  padding-bottom: 8vh;
-}
-
-.balao {
-  margin-bottom: 20px;
-}
-
-.balao.voce {
-  background: var(--item);
-  border: 1px solid var(--borda);
-  border-radius: 12px;
-  padding: 10px 14px;
-  margin-left: auto;
-  max-width: 78%;
-  width: fit-content;
-}
-
-.balao .texto {
-  white-space: pre-wrap;
-}
-
-.balao.erro {
-  color: var(--erro);
-  font-size: 13px;
-}
-
-.balao pre {
-  background: var(--painel);
-  border: 1px solid var(--borda);
-  border-radius: 10px;
-  padding: 10px 12px;
-  font-size: 11.5px;
-  overflow-x: auto;
-  max-height: 320px;
-  margin: 6px 0 0;
-}
-
-.etiqueta {
-  display: block;
-  font-size: 10.5px;
-  color: var(--apagado);
-  margin-top: 6px;
-}
-
-.pensando {
-  color: var(--apagado);
-  font-size: 12.5px;
-}
-
-.balao.aviso {
-  color: var(--apagado);
-  font-size: 12.5px;
-  text-align: center;
-}
-
-/* --- o balão em andamento: a trilha ao vivo -------------------------- */
-
-.andamento .trilha {
   list-style: none;
-  margin: 0 0 6px;
-  padding: 0;
-  font-family: ui-monospace, monospace;
-  font-size: 11.5px;
+  font: 12.5px/1.7 var(--numero);
   color: var(--fraco);
 }
 
-/* Uma linha por ação. Quem quiser o detalhe inteiro para o mouse em cima. */
-.andamento .trilha li {
-  white-space: nowrap;
+.trilha li {
   overflow: hidden;
   text-overflow: ellipsis;
-  padding: 1px 0;
+  white-space: nowrap;
 }
 
-/* --- cartões: plano e perguntas -------------------------------------- */
-/* O cartão é um painel, não um balão de fala: é algo a LER e decidir.
-   A cor da borda e o tom do fundo dizem que tipo de decisão é — acento
-   para plano e passo, alerta para o que saiu do plano ou mexe no mundo. */
+/* --- ela, acima da caixa ------------------------------------------------ */
 
+.presenca {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  min-height: 44px;
+  margin: 6px 0 14px;
+}
+
+.presenca p { font-size: 16px; font-weight: 600; }
+
+.presenca time,
+.palco-voz time {
+  font: 13px var(--numero);
+  color: var(--fraco);
+  font-variant-numeric: tabular-nums;
+}
+
+/* --- cartões: plano e perguntas ----------------------------------------- */
+
+/* É algo a LER e decidir, por isso é painel e não fala. A borda é roxa só
+   enquanto espera resposta; respondido, ele vira registro. */
 .cartao {
-  background: color-mix(in srgb, var(--acento) 6%, var(--painel));
-  border: 1px solid color-mix(in srgb, var(--acento) 35%, var(--borda));
-  border-radius: 12px;
-  padding: 12px 14px;
+  padding: 18px 20px;
+  background: var(--painel);
+  border: 1px solid var(--borda);
+  border-radius: var(--raio);
+  scroll-margin: 24px;
 }
 
-.cartao.pergunta-fora_do_plano,
-.cartao.pergunta-mundo {
-  background: color-mix(in srgb, var(--alerta) 6%, var(--painel));
-  border-color: color-mix(in srgb, var(--alerta) 40%, var(--borda));
+.cartao.espera { border-color: var(--roxo-texto); }
+
+.cartao h3 { font-size: 17px; font-weight: 700; line-height: 1.3; }
+.cartao .entendimento { margin-top: 6px; white-space: pre-wrap; max-width: 68ch; }
+
+/* O plano é uma linha de estações. */
+.passos {
+  position: relative;
+  display: grid;
+  gap: 14px;
+  margin: 18px 0 0;
+  padding: 0;
+  list-style: none;
 }
 
-.cartao .etiqueta.topo {
-  margin: 0 0 4px;
-  text-transform: uppercase;
-  letter-spacing: .06em;
+.passos li { position: relative; padding-left: 30px; }
+
+.passos li::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  left: 0;
+  top: 4px;
+  width: 14px;
+  height: 14px;
+  background: var(--painel);
+  border: 1.5px solid var(--fraco);
 }
 
-.cartao .entendimento {
-  margin: 0 0 8px;
-  white-space: pre-wrap;
+.passos li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  left: 6.25px;
+  top: 18px;
+  bottom: -18px;
+  width: 1.5px;
+  background: var(--borda-forte);
 }
 
-.cartao .passos {
-  margin: 0 0 8px;
-  padding-left: 20px;
-  font-size: 13px;
-}
-
-.cartao .passos li {
-  margin-bottom: 4px;
-}
-
-.cartao .passos code,
+.passos code,
 .cartao .resumo {
   display: block;
-  font-size: 11px;
-  color: var(--apagado);
+  margin-top: 2px;
+  color: var(--fraco);
   overflow-wrap: anywhere;
 }
 
-.cartao .resumo {
-  margin: 4px 0 0;
-}
+.cartao .resumo { margin-top: 10px; }
+.passos .situacao { display: block; margin-top: 3px; font-size: 13.5px; }
 
-.cartao .irreversivel {
-  font-size: 11px;
-  color: var(--alerta);
-  font-style: normal;
-}
+.cartao .tamanho { margin-top: 16px; font-size: 14px; color: var(--fraco); }
 
-.cartao .tamanho {
-  margin: 0 0 8px;
-  font-size: 12px;
-  color: var(--fraco);
-}
-
-.cartao .limites {
-  list-style: none;
-  margin: 0 0 8px;
+.limites {
+  margin: 14px 0 0;
   padding: 0;
-  font-size: 12.5px;
+  list-style: none;
+  font-size: 14.5px;
 }
 
-.cartao .categoria {
-  display: inline-block;
-  font-size: 10.5px;
-  padding: 1px 6px;
-  border-radius: 6px;
-  background: color-mix(in srgb, var(--alerta) 18%, transparent);
-  color: var(--alerta);
-  margin-right: 4px;
-}
+.limites b { font-weight: 600; }
 
-.cartao .precisa h4 {
-  margin: 0 0 4px;
-  font-size: 12px;
-  font-weight: 600;
-}
+.precisa { margin-top: 16px; font-size: 14.5px; }
+.precisa h4 { font-size: 15px; font-weight: 700; }
+.precisa ul { margin: 4px 0 0; padding-left: 18px; }
 
-.cartao .precisa ul {
-  margin: 0 0 8px;
-  padding-left: 18px;
-  font-size: 12.5px;
-}
+.acoes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
 
-.cartao .acoes {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 10px;
-}
-
-.cartao .acoes button {
-  padding: 6px 12px;
-  border-radius: 8px;
-  border: 1px solid var(--borda);
-  background: var(--item);
-  color: var(--texto);
-  font-size: 12.5px;
-}
-
-.cartao .acoes button:hover {
-  background: var(--item-quente);
-}
-
-.cartao .acoes button.sim {
-  background: var(--acento);
-  border-color: transparent;
-  color: var(--sobre-acento);
-}
-
-.cartao .acoes button.nao {
-  color: var(--erro);
-}
-
-.cartao .modo-do-plano {
-  margin: 10px 0 0;
-  font-size: 12px;
-  color: var(--fraco);
-}
-
-.cartao .motivo textarea {
-  width: 100%;
-  margin-top: 10px;
-  background: var(--item);
-  border: 1px solid var(--borda);
-  border-radius: 8px;
-  color: var(--texto);
-  font-size: 12.5px;
-  padding: 8px 10px;
-  resize: vertical;
-  outline: none;
-}
-
-.cartao .decisao {
-  margin: 10px 0 0;
-  font-size: 12px;
-  color: var(--fraco);
-}
-
-/* --- conversa por voz ------------------------------------------------ */
-
-.modo-voz {
-  position: fixed;
-  inset: 0;
-  background: var(--fundo);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  /* A tela inteira é o botão de falar: segurar em qualquer lugar grava. */
-  cursor: pointer;
-  user-select: none;
-  overflow: hidden;
-  animation: ive-entra-voz .5s cubic-bezier(.16, 1, .3, 1);
-}
-
-@keyframes ive-entra-voz {
-  from { opacity: 0; }
-}
-
-/* O canvas ocupa tudo — a esfera se posiciona por dentro dele, senão
-   a conta da perspectiva teria que saber do layout de fora. */
-.esfera {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  display: block;
-}
-
-.sair-voz {
-  position: absolute;
-  top: 22px;
-  right: 24px;
-  z-index: 2;
-  width: 32px;
-  height: 32px;
-  display: grid;
-  place-items: center;
+.acoes button {
+  min-width: 104px;
+  height: 38px;
+  padding: 0 18px;
+  border: 1px solid var(--borda-forte);
+  border-radius: var(--raio-p);
   background: transparent;
-  color: var(--apagado);
-  border: 1px solid var(--borda);
-  border-radius: 9px;
-  font-size: 13px;
+  font-weight: 600;
+  transition: background-color .15s;
 }
 
-.sair-voz:hover {
-  color: var(--texto);
-  border-color: var(--fraco);
+.acoes button:hover { background: var(--item-quente); }
+.acoes .sim { background: var(--texto); border-color: var(--texto); color: var(--fundo); }
+.acoes .sim:hover { background: #dcdce6; }
+
+.modo-do-plano { margin-top: 12px; font-size: 13.5px; color: var(--fraco); }
+
+.motivo textarea {
+  display: block;
+  width: 100%;
+  margin-top: 18px;
+  padding: 10px 12px;
+  background: var(--fundo);
+  border: 1px solid var(--borda-forte);
+  border-radius: var(--raio-p);
+  caret-color: var(--roxo);
+  resize: vertical;
 }
 
-.legendas {
-  position: absolute;
-  left: 50%;
-  bottom: 92px;
-  transform: translateX(-50%);
-  width: min(620px, 82vw);
-  text-align: center;
-  pointer-events: none;
-}
+.motivo .acoes { margin-top: 10px; }
 
-.legendas .dito {
-  color: var(--fraco);
-  font-size: 13px;
-  margin: 0 0 10px;
-  font-style: italic;
-}
+.cartao .decisao { margin-top: 16px; font-size: 14px; color: var(--fraco); }
 
-.legendas .resposta-voz {
-  color: var(--texto);
-  font-size: 15px;
-  line-height: 1.6;
-  margin: 0;
-  /* Resposta longa não pode empurrar a esfera nem virar parede de texto:
-     a tela de voz é pra ouvir, o texto aqui é confirmação. */
-  max-height: 8.5em;
-  overflow: hidden;
-  mask-image: linear-gradient(#000 72%, transparent);
-}
-
-.legendas .erro {
-  color: var(--erro);
-  font-size: 12.5px;
-  margin: 8px 0 0;
-}
-
-.rotulo-voz {
-  position: absolute;
-  bottom: 42px;
-  font-size: 11px;
-  letter-spacing: 2px;
-  color: var(--apagado);
-  transition: color .2s ease;
-}
-
-.modo-voz.gravando .rotulo-voz { color: var(--erro); }
-.modo-voz.falando .rotulo-voz { color: var(--acento); }
-
-/* --- servidor fora do ar --------------------------------------------- */
+/* --- servidor fora do ar ------------------------------------------------ */
 
 .erro-inicial {
-  padding: 80px 24px;
-  text-align: center;
-  color: var(--fraco);
-}
-
-.erro-inicial .marca-centrada {
-  display: flex;
-  justify-content: center;
-  margin-bottom: 26px;
+  display: grid;
+  gap: 22px;
+  max-width: 660px;
+  margin: 0 auto;
+  padding: 14vh 24px 24px;
 }
 
 .erro-inicial pre {
-  text-align: left;
-  max-width: 620px;
-  margin: 22px auto;
+  margin: 0;
+  padding: 14px 16px;
+  overflow-x: auto;
   background: var(--painel);
   border: 1px solid var(--borda);
-  border-radius: 10px;
-  padding: 12px;
-  font-size: 12px;
+  border-radius: var(--raio);
 }
 
-@media (max-width: 860px) {
-  .janela {
-    flex-direction: column;
-    height: auto;
-  }
+@media (max-width: 760px) {
+  .principal { padding: 0 16px; }
+  .conversa { margin: 0 -16px; padding: 20px 16px 8px; }
+  .balao.voce { max-width: 92%; }
+}
 
-  /* Empilhado, a barra ocupa a largura toda e a altura vem do conteúdo.
-     `height: 100%` não resolveria aqui — a janela não tem altura definida
-     neste layout, e a barra ficaria com 0 de altura. */
-  .barra {
-    width: auto;
-    height: auto;
-    align-self: stretch;
-  }
+/* Janela baixa (um notebook com zoom): a saudação cede o lugar à caixa. */
+@media (max-height: 680px) {
+  .recepcao { margin-bottom: 24px; }
+  .recepcao h1 { font-size: clamp(34px, 4.6vw, 48px); margin-top: 18px; }
+}
 
-  .barra.recolhida {
-    width: 36px;
-    height: 36px;
-    align-self: flex-start;
-  }
-
-  .principal {
-    padding: 20px 0 0;
-  }
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { animation: none !important; transition: none !important; }
 }
