@@ -6,6 +6,7 @@ executá-la. Não importa o que o modelo alucine, o que o usuário peça ou o qu
 venha escrito dentro de um PDF. O cardápio é o limite físico do agente.
 """
 
+import json
 from dataclasses import dataclass
 from typing import Any, Callable, Dict, List, Optional
 
@@ -41,10 +42,17 @@ class Alvo:
     enderecos: tuple[str, ...] = ()
 
 
+# Letras de uma tabela que vão para o modelo. O local tem 8192 tokens para a
+# conversa inteira, e só o prompt e o cardápio já levam mais de 3 mil: com 60
+# clientes a tabela não cabia, e o pedido morria.
+TETO_DA_TABELA = 4000
+
+
 def ferramenta(nome: str, descricao: str, schema: dict,
                efeito: str = "leitura",
                alvo: Optional[Callable[[dict], Alvo]] = None,
-               tabela: bool = False):
+               tabela: bool = False,
+               teto: int = 0):
     """
     Decorator que registra uma função como ferramenta disponível ao modelo.
 
@@ -59,7 +67,8 @@ def ferramenta(nome: str, descricao: str, schema: dict,
     cabe no plano aprovado, e uma escrita que não dá pra conferir não entra.
 
     tabela: o resultado são linhas para a pessoa conferir. Ele vai inteiro
-    para a tela e para o registro, sem passar pelo texto do modelo.
+    para a tela e para o registro, sem passar pelo texto do modelo. O modelo
+    recebe o que couber em `teto` letras: ver para_o_modelo().
     """
     # As duas recusas acontecem ANTES de registrar: ferramenta mal
     # declarada não pode ficar meio-registrada no cardápio.
@@ -78,6 +87,7 @@ def ferramenta(nome: str, descricao: str, schema: dict,
             "efeito": efeito,
             "alvo": alvo,
             "tabela": tabela,
+            "teto": teto or TETO_DA_TABELA,
         }
         return func
 
@@ -128,6 +138,40 @@ def alvo_de(nome: str, entrada: dict) -> Optional[Alvo]:
 
 def eh_tabela(nome: str) -> bool:
     return _REGISTRO.get(nome, {}).get("tabela", False)
+
+
+def para_o_modelo(nome: str, saida: Any) -> Any:
+    """
+    O resultado como o modelo vai lê-lo: tabela grande vai só com as primeiras
+    linhas. Os totais ficam, porque são campos à parte, e as listas curtas entram
+    primeiro: lista cortada a zero vira "não há nenhum" na boca dele.
+    """
+    def letras(x: Any) -> int:
+        return len(json.dumps(x, ensure_ascii=False, default=str))
+
+    if not eh_tabela(nome) or not isinstance(saida, dict):
+        return saida
+    teto = _REGISTRO[nome]["teto"]
+    if letras(saida) <= teto:
+        return saida
+    listas = {k: v for k, v in saida.items() if isinstance(v, list)}
+    sobra = teto - letras({k: v for k, v in saida.items() if k not in listas})
+    curta, cortes = dict(saida), []
+    for chave, itens in sorted(listas.items(), key=lambda par: letras(par[1])):
+        cabem = []
+        for item in itens:
+            sobra -= letras(item)
+            if sobra < 0:
+                break
+            cabem.append(item)
+        if len(cabem) < len(itens):
+            curta[chave] = cabem
+            cortes.append(f"{chave}: {len(cabem)} de {len(itens)}")
+    curta["aviso"] = ("A pessoa já vê a tabela inteira na tela. Responda em até três frases "
+                      "curtas: os totais e o que falta. Não liste as linhas. Para você só vieram "
+                      f"as primeiras ({'; '.join(cortes)}): do que não veio não afirme nada, e "
+                      "não comente este corte, que ela não vê.")
+    return curta
 
 
 def listar() -> List[str]:
