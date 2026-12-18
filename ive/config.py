@@ -82,6 +82,12 @@ PIPER_RITMO = float(os.getenv("IVE_PIPER_RITMO", "1.0"))
 # `permitir`, que vem do pedido e não do modelo.
 EXCEL_RITMO = float(os.getenv("IVE_EXCEL_RITMO", "0.6"))
 
+# --- Anexos -------------------------------------------------------------
+# Teto de cada arquivo que a pessoa anexa na sessão, em MB. Um PDF de nota
+# tem centenas de KB; 25 MB cobre relatório escaneado sem deixar alguém
+# encher o disco por engano.
+MAX_ANEXO_MB = int(os.getenv("IVE_MAX_ANEXO_MB", "25"))
+
 # --- Modo conversa (ive/conversa.py) ----------------------------------
 # Quanta certeza o porteiro precisa para mandar um pedido para a conversa
 # (sem ferramentas). Medido com validação cruzada nos 245 exemplos:
@@ -90,12 +96,6 @@ EXCEL_RITMO = float(os.getenv("IVE_EXCEL_RITMO", "0.6"))
 #   0.65 nenhuma, mas reconhece só um terço
 # Na dúvida é tarefa: conversa perdida custa token, tarefa perdida tira as mãos.
 CONVERSA_CERTEZA = float(os.getenv("IVE_CONVERSA_CERTEZA", "0.6"))
-
-# --- Anexos -------------------------------------------------------------
-# Teto de cada arquivo que a pessoa anexa na sessão, em MB. Um PDF de nota
-# tem centenas de KB; 25 MB cobre relatório escaneado sem deixar alguém
-# encher o disco por engano.
-MAX_ANEXO_MB = int(os.getenv("IVE_MAX_ANEXO_MB", "25"))
 
 # --- Diretórios --------------------------------------------------------
 # JAULA: o agente só enxerga arquivos dentro de DADOS. Ver ive/seguranca.py.
