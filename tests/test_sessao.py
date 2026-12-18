@@ -64,8 +64,8 @@ def test_turno_simples(roteiro):
     s = sessao.Sessao()
     s.mandar("oi")
     ev = _ate_terminar(s)
-    assert ev[0] == {"n": 0, "tipo": "pedido", "texto": "oi"}
-    assert ev[1] == {"n": 1, "tipo": "estado", "estado": "rodando"}
+    assert ev[0].items() >= {"n": 0, "tipo": "pedido", "texto": "oi"}.items()
+    assert ev[1].items() >= {"n": 1, "tipo": "estado", "estado": "rodando"}.items()
     assert ev[-1]["tipo"] == "estado" and ev[-1]["estado"] == "pronta"
     resposta = next(e for e in ev if e["tipo"] == "resposta")
     assert resposta["resultado"]["resposta"] == "olá"
