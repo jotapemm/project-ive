@@ -23,3 +23,15 @@ def palavras(texto: str | None) -> list[str]:
     """As que importam, na ordem e sem repetir (dict guarda a ordem; set não)."""
     return [p for p in dict.fromkeys(re.findall(r"\w+", simples(texto)))
             if p not in _VAZIAS]
+
+
+def ler_mes(mes: str) -> tuple[str, str]:
+    """(ano, mês). O ano sai vazio quando não foi dito: vale qualquer um."""
+    limpo = simples(mes).strip()
+    ano = re.search(r"\b(20\d\d)\b", limpo)
+    nome = next((i for i, m in enumerate(MESES, 1) if m in limpo), None)
+    numero = re.search(r"\b(\d{1,2})\b", limpo)
+    n = nome or (int(numero[1]) if numero else 0)
+    if not 1 <= n <= 12:
+        raise ValueError(f"Não entendi o mês '{mes}'. Use AAAA-MM, ex: '2026-08'.")
+    return (ano[1] if ano else ""), f"{n:02d}"
