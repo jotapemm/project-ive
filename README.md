@@ -420,13 +420,41 @@ ui/src/frases.ts      o que aparece escrito ao lado
 | Pensando, Trabalhando | o modelo rodando; uma ferramenta em uso |
 | **Sua vez** | o plano, um passo ou uma ação esperam o seu sim |
 | **Séria** | ia fazer algo fora do plano, e parou |
-| Achou um problema | a última coisa foi um erro |
+| Achou um problema | deu erro, ou a tabela tem linha que precisa de alguém |
 | Satisfeita | terminou um trabalho; dura 4 segundos |
 | Cochilando | dez minutos sem ninguém mexer |
+| Piscadinha | reconheceu um trabalho que já fez |
 
 O processador é do modelo local, e por isso ela **para entre um movimento e
 outro**. Seguindo o mouse, usa todos os quadros que a tela der. Medido no i3, com a janela à vista: 8% de um núcleo parada, 10%
 pensando, zero cochilando ou na bandeja.
+
+### O painel
+
+Na janela grande dá para ver o trabalho acontecendo:
+
+| Onde | O quê |
+|---|---|
+| À esquerda | as rotinas da empresa e as conversas, inclusive as antigas, só para ler |
+| À direita | a contagem por situação, e o plano aprovado com o passo de agora aceso |
+| Embaixo | a **tabela**; no modo avançado, o **terminal** e o **mapa de execução** |
+
+- **A contagem é do código.** "9 de 13" sai de `ive/andamento.py`, chamado pela
+  ferramenta que está fazendo. Quem não sabe contar mostra o passo e o tempo.
+- **A tabela não passa pelo modelo.** Ferramenta marcada com `tabela=True` manda
+  o resultado direto para a tela, e inteiro para o registro: a conversa antiga
+  abre com a tabela dela.
+- **O mapa vem do registro** (`logs/ive.sqlite3`), e serve igual para o trabalho
+  de agora e para o de três meses atrás.
+- **Rotina não se envia sozinha.** Clicar escreve o pedido do mês na caixa.
+- **O modo avançado** só muda o que aparece. Não é barreira de segurança.
+
+```
+ui/src/dados.ts         o resultado vira tabela (só conta)
+ui/src/registro.ts      o registro vira conversa, terminal e mapa (só conta)
+ui/src/PainelPlano.tsx  à direita
+ui/src/Base.tsx         as abas de baixo
+```
 
 ### A ilha
 
