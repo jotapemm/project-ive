@@ -7,17 +7,11 @@
   color: var(--texto);
 }
 
-/* O pingo respira devagar: diz "estou aqui" sem pedir atenção. Ele nunca
-   some, porque é ele que faz o risco ser lido como "i". */
-.marca .pingo-vivo {
-  fill: var(--acento);
-  animation: ive-pingo 3.2s ease-in-out infinite;
-}
+.marca .pingo { fill: var(--roxo); }
+
+/* Ele nunca some, porque é ele que faz o risco ser lido como "i". */
+.marca.viva .pingo { animation: ive-pingo 3.2s ease-in-out infinite; }
 
 @keyframes ive-pingo {
   50% { opacity: .45; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .marca .pingo-vivo { animation: none; }
 }
