@@ -4,7 +4,7 @@
 
 **Goal:** a IVE com a identidade da iPEX, rosto com expressões, feminina, e a conversa por voz dentro da mesma sessão do texto.
 
-**Architecture:** o rosto é conta pura (`rosto.ts`: expressão + olhar + tempo → formas) e um componente que só desenha (`Rosto.tsx`). Quem decide a expressão é uma função com prioridades (`expressao.ts`). `App.tsx` continua dono da sessão; a tela de voz deixa de chamar `/executar` e passa a usar o mesmo `enviar` da caixa.
+**Architecture:** o rosto é conta pura (`cara.ts`: expressão + olhar + tempo → formas) e um componente que só desenha (`Rosto.tsx`). Quem decide a expressão é uma função com prioridades (`expressao.ts`). `App.tsx` continua dono da sessão; a tela de voz deixa de chamar `/executar` e passa a usar o mesmo `enviar` da caixa.
 
 **Tech Stack:** React 19, Vite 6, `node --test`, FastAPI, Kokoro. Fontes Archivo e JetBrains Mono por pacote do npm (OFL), servidas de dentro do app.
 
@@ -22,7 +22,7 @@
 
 ## O que fica para depois
 
-- "Piscadinha" existe no rosto, mas só é usada na etapa 4, que traz o evento `lembrou`. "Focada" usa por enquanto a linha da trilha; o evento `ferramenta` também é da etapa 4.
+- "Piscadinha" existe no rosto, mas só é usada na etapa 4, que traz o evento `lembrou`. "Focada" usa o evento `ferramenta`, que entrou aqui na forma mais simples (nome, começou ou terminou).
 - Separar a sessão do `App.tsx` fica para a etapa 3, quando a ilha precisar dela.
 
 ## Review Focus
@@ -41,39 +41,39 @@
 
 **Interfaces — Produces:** `fala.padrao() -> str`; `/saude.fala_padrao` vem dela
 
-- [ ] Testes: feminina instalada ganha de `VOZ_PIPER`; sem feminina vale `VOZ_PIPER`; sem o pacote `kokoro_onnx`, a feminina não aparece em `disponiveis()`; o prompt diz "Você é a IVE" e "no feminino", e não "o IVE"
-- [ ] Falhar, implementar, passar, commits
+- [x] Testes: feminina instalada ganha de `VOZ_PIPER`; sem feminina vale `VOZ_PIPER`; sem o pacote `kokoro_onnx`, a feminina não aparece em `disponiveis()`; o prompt diz "Você é a IVE" e "no feminino", e não "o IVE"
+- [x] Falhar, implementar, passar, commits
 
 ### Tarefa 2: o rosto
 
-**Files:** Create `ui/src/rosto.ts`, `ui/src/Rosto.tsx`, `ui/src/expressao.ts`, `ui/testes/rosto.test.ts`, `ui/testes/expressao.test.ts`
+**Files:** Create `ui/src/cara.ts`, `ui/src/Rosto.tsx`, `ui/src/expressao.ts`, `ui/testes/cara.test.ts`, `ui/testes/expressao.test.ts`
 
 **Interfaces — Produces:**
-- `rosto.ts`: `type Expressao`, `EXPRESSOES: Record<Expressao, {nome, vida, p}>`, `noLimite({yaw, pitch})`, `formas(pose, abre, nasce) -> Formas`, `olharPara(x, y)`
+- `cara.ts`: `type Expressao`, `EXPRESSOES: Record<Expressao, {nome, vida, p}>`, `noLimite({yaw, pitch})`, `formas(pose, abre, nasce) -> Formas`, `olharPara(x, y)`
 - `expressao.ts`: `expressaoDe(momento: Momento): Expressao`
 - `<Rosto expressao tamanho volume? segue? nasce? />`
 
-- [ ] Testes: em todas as expressões e olhares, os olhos ficam dentro do círculo; só "tuavez" e "seria" são roxas; prioridade ouvindo > vez da pessoa > problema > resto; cada linha da tabela do desenho
-- [ ] Falhar, implementar, passar, commits
+- [x] Testes: em todas as expressões e olhares, os olhos ficam dentro do círculo; só "tuavez" e "seria" são roxas; prioridade ouvindo > vez da pessoa > problema > resto; cada linha da tabela do desenho
+- [x] Falhar, implementar, passar, commits
 
 ### Tarefa 3: a identidade
 
 **Files:** Modify `ui/src/estilo.css`, `caixa.css`, `entrada.css`, `marca.css`, `ondas.css`, `mar.ts`, `main.tsx`, `App.tsx`, `Plano.tsx`, `Recepcao.tsx`, `ui/index.html`, `ui/public/favicon.svg`; Delete `ui/src/tema.ts`, `ui/testes/tema.test.ts`; Create `ui/testes/cores.test.ts`
 
-- [ ] Teste: os pares de texto e fundo do `:root` passam de 4,5:1
-- [ ] Sai a escolha de cor, "Projetar" e "Desenvolver"; entra a conversa atual na lista; o rosto na chegada (nasce do pingo, uma vez por abertura) e acima da caixa durante a conversa, com o estado por extenso e o tempo correndo
-- [ ] Commits
+- [x] Teste: os pares de texto e fundo do `:root` passam de 4,5:1
+- [x] Sai a escolha de cor, "Projetar" e "Desenvolver"; entra a conversa atual na lista; o rosto na chegada (nasce do pingo, uma vez por abertura) e acima da caixa durante a conversa, com o estado por extenso e o tempo correndo
+- [x] Commits
 
 ### Tarefa 4: a voz na conversa
 
 **Files:** Modify `ui/src/ModoVoz.tsx`, `App.tsx`, `api.ts`, `voz.ts`, `microfone.ts`, `frases.ts`; Delete `ui/src/Esfera.tsx`; Create `ui/testes/voz.test.ts`
 
-- [ ] Testes: o primeiro pedaço de fala é curto; pedaços não perdem palavra
-- [ ] A fala entra por `enviar`; plano e pergunta aparecem na tela de voz com os mesmos cartões; resposta e aviso de plano são falados; gravar cala a fala dela
-- [ ] Commits
+- [x] Testes: o primeiro pedaço de fala é curto; pedaços não perdem palavra
+- [x] A fala entra por `enviar`; plano e pergunta aparecem na tela de voz com os mesmos cartões; resposta e aviso de plano são falados; gravar cala a fala dela
+- [x] Commits
 
 ### Tarefa 5: conferir
 
-- [ ] `pytest`, `npm test` em `ui` e `app`, `npm run build`
-- [ ] No navegador e no app, com modelo de mentira: chegada, conversa, plano (roxa), fora do plano, erro, voz com microfone de mentira, 960×640 e tela grande, teclado, reduzir movimento, processador com o rosto parado e pensando
-- [ ] Revisão, README, PR
+- [x] `pytest`, `npm test` em `ui` e `app`, `npm run build`
+- [x] No navegador e no app, com modelo de mentira: chegada, conversa, plano (roxa), fora do plano, erro, voz com microfone de mentira, 960×640 e tela grande, teclado, reduzir movimento, processador com o rosto parado e pensando
+- [x] Revisão, README, PR
