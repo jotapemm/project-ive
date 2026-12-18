@@ -181,7 +181,7 @@ class Sessao:
                 raise SessaoOcupada("A sessão foi encerrada. Abra outra.")
             if self._estado in ("rodando", "esperando_voce"):
                 raise SessaoOcupada(
-                    "A IVE ainda está trabalhando no pedido anterior. "
+                    "A iVE ainda está trabalhando no pedido anterior. "
                     "Espere terminar ou aperte Parar."
                 )
             # Como a pessoa escreveu: o que vai para o modelo ganha os anexos.
