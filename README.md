@@ -456,6 +456,18 @@ ui/src/PainelPlano.tsx  à direita
 ui/src/Base.tsx         as abas de baixo
 ```
 
+### As conexões
+
+Na barra, **Conexões** mostra o que a iVE alcança neste computador: o modelo
+local, as pastas das rotinas, Excel, Outlook, voz e microfone. Cada uma com uma
+frase que diz o que fazer. Conferir não abre programa nem lê conteúdo
+(`ive/conexoes.py`), e pasta de rede desligada não trava a tela.
+
+**VoiceStudio** é opcional. Com ele aberto, as vozes dele aparecem em Ajustes;
+fechado, ela volta para a própria voz. Só vale no endereço deste computador.
+A voz que vem nele é de uso **não comercial**: confira a licença antes de usar
+com cliente.
+
 ### A ilha
 
 Uma faixa pequena por cima dos outros programas, que nasce no topo da tela, na **mesma

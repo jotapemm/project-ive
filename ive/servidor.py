@@ -35,7 +35,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel
 
-from . import aprovacao, config, envios, fala, janela, logdb, motores, registry, sessao, voz
+from . import aprovacao, conexoes, config, envios, fala, janela, logdb, motores, registry, sessao, voz
 from .cracha import Cracha
 from .loop import rodar
 from .motores import ErroDeMotor, local
@@ -486,6 +486,12 @@ def conversa(sid: str) -> dict:
         raise HTTPException(404, f"Conversa {sid} não está no registro.")
     return {"sessao": sid,
             "turnos": [t | {"pedido": sessao.sem_anexos(t["pedido"])} for t in turnos]}
+
+
+@app.get("/conexoes")
+def ver_conexoes() -> list[dict]:
+    """O que ela alcança neste computador. Só olha: ver ive/conexoes.py."""
+    return conexoes.verificar()
 
 
 @app.get("/rotinas")

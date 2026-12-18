@@ -134,6 +134,9 @@ class MotorLocal:
                 motivo = str(e.response.json()["error"])
             except (ValueError, KeyError, TypeError):
                 motivo = f"erro {e.response.status_code}"
+            if "context size" in motivo:
+                raise ErroDeMotor("Esta conversa ficou grande demais para o modelo local. "
+                                  "Comece outra em Novo e peça de novo.")
             raise ErroDeMotor(f"O modelo local não conseguiu responder: {motivo}.")
         except httpx.HTTPError as e:
             raise ErroDeMotor(f"Perdi a conexão com o modelo local no meio da resposta ({e}).")

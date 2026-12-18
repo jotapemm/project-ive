@@ -35,7 +35,7 @@ import threading
 import wave
 from typing import Any, Optional
 
-from . import config
+from . import config, voicestudio
 
 
 class ErroDeFala(Exception):
@@ -115,7 +115,8 @@ def disponiveis() -> list[dict]:
                 "genero": "f" if p.stem[1:2] == "f" else "m",
                 "rapida": False,
             })
-    return achadas
+    # As emprestadas vêm por último, e nunca são a padrão.
+    return achadas + voicestudio.vozes()
 
 
 def _motor_de(nome: str) -> str:
@@ -307,6 +308,11 @@ def sintetizar(texto: str, nome: Optional[str] = None,
 
     nome = nome or padrao()
     ritmo = ritmo or config.PIPER_RITMO
+    if nome.startswith(voicestudio.PREFIXO):
+        try:
+            return voicestudio.falar(texto, nome, ritmo)
+        except voicestudio.Fechado:
+            nome = padrao()  # fechou: ela fala com a própria voz
     motor = _motor_de(nome)
 
     try:

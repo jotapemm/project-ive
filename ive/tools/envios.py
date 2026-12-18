@@ -13,6 +13,8 @@ from ..registry import ferramenta
 @ferramenta(
     nome="preparar_envios",
     tabela=True,
+    # Vem com os problemas na frente. Na CPU, cada mil letras custam mais de 10 s.
+    teto=1500,
     descricao=(
         "Monta a tabela de envios de boletos do mês: cada cliente da planilha "
         "de controle, o boleto achado na pasta, valor, vencimento, e-mail e se "

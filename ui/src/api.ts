@@ -16,6 +16,7 @@ export type VozDoServidor = {
   nome: string;      // nome do modelo, usado no pedido
   motor: string;     // piper | kokoro
   genero: string;    // m | f | ? — e o proprio rotulo no seletor
+  rotulo?: string;   // só as emprestadas do VoiceStudio têm nome próprio
   rapida: boolean;   // false = varios segundos por frase
 };
 
@@ -284,6 +285,11 @@ export type Rotina = { nome: string; titulo: string; pedido: string };
 export const conversas = () => pedir<ConversaNaLista[]>("/conversas");
 export const conversaDoRegistro = (sessao: string) =>
   pedir<{ sessao: string; turnos: TurnoDoRegistro[] }>(`/conversas/${sessao}`);
+/** `importa` = a falta dela merece um sinal na barra. */
+export type Conexao = {
+  id: string; nome: string; estado: "ligada" | "desligada" | "problema"; frase: string; importa: boolean;
+};
+export const conexoes = () => pedir<Conexao[]>("/conexoes");
 export const rotinas = () => pedir<Rotina[]>("/rotinas");
 
 /** Volta na hora (202). O que a IVE faz chega pelo ouvirSessao. */

@@ -304,6 +304,8 @@ export default function App() {
             vendo={antiga?.sessao ?? s.id}
             tecnico={tecnico}
             vozPref={vozPref}
+            falando={falando}
+            aoAbrirAjustes={() => buscarSaude().catch(() => {})}
             aoTrocarNome={setNome}
             aoLimpar={limpar}
             aoVerConversa={verConversa}

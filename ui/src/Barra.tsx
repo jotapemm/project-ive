@@ -6,11 +6,12 @@
  * assim.
  */
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type * as api from "./api";
 import { ListaDeConversas } from "./ListaDeConversas";
 import { AjustesDaIlha } from "./AjustesDaIlha";
 import { casca } from "./casca";
+import { Conexoes } from "./Conexoes";
 import { amostra } from "./frases";
 import { Marca } from "./Marca";
 import { Traco } from "./Traco";
@@ -22,8 +23,8 @@ const CODIGO = "M8 8l-4 4 4 4M16 8l4 4-4 4";
 const CONTROLES = "M4 8h9M19 8h1M4 16h1M11 16h9M16 5v6M8 13v6";
 
 export function Barra({
-  saude, nome, rotinas, conversas, atual, vendo, tecnico, vozPref,
-  aoTrocarNome, aoLimpar, aoVerConversa, aoPedir, aoTrocarTecnico, aoTrocarVoz, aoFalar,
+  saude, nome, rotinas, conversas, atual, vendo, tecnico, vozPref, falando,
+  aoTrocarNome, aoLimpar, aoVerConversa, aoPedir, aoTrocarTecnico, aoTrocarVoz, aoFalar, aoAbrirAjustes,
 }: {
   saude: api.Saude | null;
   nome: string;
@@ -35,6 +36,7 @@ export function Barra({
   /** Modo avançado ligado. */
   tecnico: boolean;
   vozPref: Preferencias;
+  falando: boolean;
   aoTrocarNome: (n: string) => void;
   aoLimpar: () => void;
   aoVerConversa: (sessao: string) => void;
@@ -43,9 +45,18 @@ export function Barra({
   aoTrocarTecnico: (sim: boolean) => void;
   aoTrocarVoz: (p: Preferencias) => void;
   aoFalar: (texto: string) => void;
+  /** As vozes mudam com o programa aberto: o VoiceStudio abre e fecha. */
+  aoAbrirAjustes: () => void;
 }) {
   const [recolhida, setRecolhida] = useState(() => matchMedia("(max-width: 760px)").matches);
-  const [ajustando, setAjustando] = useState(false);
+  // Um painel de cada vez: os dois juntos não caberiam.
+  const [painel, setPainel] = useState<"ajustes" | "conexoes" | null>(null);
+  const ajustando = painel === "ajustes";
+  const abrir = (qual: "ajustes" | "conexoes") => () => {
+    if (qual === "ajustes") aoAbrirAjustes();
+    setPainel(recolhida || painel !== qual ? qual : null);
+    setRecolhida(false);
+  };
 
   return (
     <aside className={`barra ${recolhida ? "recolhida" : ""}`}>
@@ -55,7 +66,7 @@ export function Barra({
           className="botao-barra"
           onClick={() => {
             setRecolhida(!recolhida);
-            setAjustando(false);
+            setPainel(null);
           }}
           aria-expanded={!recolhida}
           aria-label={recolhida ? "Expandir a barra" : "Recolher a barra"}
@@ -87,10 +98,11 @@ export function Barra({
       />
 
       <footer>
+        <Conexoes aberta={painel === "conexoes" && !recolhida} aoAbrir={abrir("conexoes")} />
         {ajustando && !recolhida && (
           <div className="paineis">
             {casca && <AjustesDaIlha casca={casca} />}
-            <Ajustes saude={saude} pref={vozPref} aoTrocar={aoTrocarVoz} aoFalar={aoFalar} />
+            <Ajustes saude={saude} pref={vozPref} falando={falando} aoTrocar={aoTrocarVoz} aoFalar={aoFalar} />
           </div>
         )}
         <button
@@ -104,10 +116,7 @@ export function Barra({
         </button>
         <button
           className={`linha ${ajustando ? "aberta" : ""}`}
-          onClick={() => {
-            setAjustando(recolhida || !ajustando);
-            setRecolhida(false);
-          }}
+          onClick={abrir("ajustes")}
           aria-expanded={ajustando}
           title="Ajustes"
         >
@@ -161,16 +170,26 @@ function Pessoa({ nome, aoTrocar }: { nome: string; aoTrocar: (n: string) => voi
 }
 
 function Ajustes({
-  saude, pref, aoTrocar, aoFalar,
+  saude, pref, falando, aoTrocar, aoFalar,
 }: {
   saude: api.Saude | null;
   pref: Preferencias;
+  falando: boolean;
   aoTrocar: (p: Preferencias) => void;
   aoFalar: (texto: string) => void;
 }) {
   const vozes = saude?.fala_vozes ?? [];
   const escolhida = pref.voz || saude?.fala_padrao || vozes[0]?.nome || "";
-  const lenta = vozes.some((v) => v.nome === escolhida && !v.rapida);
+  const atual = vozes.find((v) => v.nome === escolhida);
+  // Quanto esta voz demora para começar, medido na amostra: cada computador é um.
+  const pedida = useRef(0);
+  const [demora, setDemora] = useState<number | null>(null);
+  useEffect(() => setDemora(null), [escolhida]);
+  useEffect(() => {
+    if (!falando || !pedida.current) return;
+    setDemora((performance.now() - pedida.current) / 1000);
+    pedida.current = 0;
+  }, [falando]);
 
   return (
     <section className="ajustes" aria-label="Ajustes de voz">
@@ -197,7 +216,7 @@ function Ajustes({
           >
             {vozes.map((v) => (
               <option key={v.nome} value={v.nome}>
-                {v.genero === "f" ? "Feminina" : "Masculina"}
+                {v.rotulo ?? (v.genero === "f" ? "Feminina" : "Masculina")}
               </option>
             ))}
           </select>
@@ -210,8 +229,17 @@ function Ajustes({
             />
             <b>{pref.ritmo.toFixed(2).replace(".", ",")}×</b>
           </label>
-          {lenta && <p>Esta voz leva uns segundos para começar a falar.</p>}
-          <button className="testar" onClick={() => aoFalar(amostra(escolhida))}>Ouvir uma amostra</button>
+          {demora !== null
+            ? <p>Levou {demora.toFixed(1).replace(".", ",")} s para começar a falar.</p>
+            : atual && !atual.rapida && <p>Esta voz leva uns segundos para começar a falar.</p>}
+          {atual?.motor === "voicestudio" && (
+            <p className="situacao">Confira no VoiceStudio a licença desta voz. A que vem nele não pode ser usada para vender nem com clientes.</p>
+          )}
+          <button className="testar" onClick={() => {
+            setDemora(null);
+            pedida.current = performance.now();
+            aoFalar(amostra(escolhida));
+          }}>Ouvir uma amostra</button>
         </>
       )}
     </section>

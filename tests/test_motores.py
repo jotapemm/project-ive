@@ -211,6 +211,8 @@ def test_motor_local_anota_pedido_como_mensagem_nova():
     (httpx.Response(500, json={"error": "model requires more system memory"}),
      "não conseguiu responder: model requires more system memory"),
     (httpx.Response(500, text="<html>"), "não conseguiu responder: erro 500"),
+    (httpx.Response(400, json={"error": "request (9780 tokens) exceeds the available context size (8192 tokens), try increasing it"}),
+     "conversa ficou grande demais"),
 ])
 def test_falha_do_ollama_vira_frase_de_gente(ollama, monkeypatch, resposta, diz):
     from ive.motores.base import ErroDeMotor
