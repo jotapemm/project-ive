@@ -1,0 +1,89 @@
+@import "@fontsource-variable/archivo/wdth.css";
+@import "@fontsource-variable/jetbrains-mono";
+
+/*
+ * A identidade é a da iPEX (o manual da marca mora no site dela).
+ *
+ * O ROXO É A ÚNICA COR. Ele é o ponto: o pingo da marca, o fim de uma frase
+ * grande, o cursor, o foco, a seleção e a IVE quando espera pela pessoa.
+ * Todo o resto é branco sobre preto, inclusive o botão principal.
+ *
+ * Verde, amarelo e vermelho não são cor de texto nem de botão: só aparecem
+ * como um quadradinho de situação, sempre com o nome escrito ao lado.
+ */
+:root {
+  --fundo: #050509;
+  --painel: #0b0b12;
+  --item: #15151f;
+  --item-quente: #1f1f2c;
+  --borda: #2c2c3b;
+  --borda-forte: #3a3a4c;
+
+  --texto: #f2f2f7;
+  --fraco: #a3a3b3;
+  --apagado: #8a8a9c;
+
+  --roxo: #8257f5;
+  --roxo-texto: #a08cff; /* o roxo quando vira letra ou linha fina */
+
+  --certo: #3dbe7a;
+  --atencao: #e8b43a;
+  --problema: #f0524a;
+
+  --raio: 10px;
+  --raio-p: 7px;
+  --pouso: cubic-bezier(.16, 1, .3, 1);
+
+  --letra: "Archivo Variable", "Segoe UI", sans-serif;
+  --numero: "JetBrains Mono Variable", Consolas, monospace;
+
+  font-family: var(--letra);
+  color-scheme: dark;
+  accent-color: var(--roxo);
+}
+
+* {
+  box-sizing: border-box;
+  scrollbar-width: thin;
+  scrollbar-color: var(--borda-forte) transparent;
+}
+
+::selection { background: var(--roxo); color: #fff; }
+
+:focus-visible { outline: 2px solid var(--roxo-texto); outline-offset: 2px; }
+
+h1, h2, h3, h4, p { margin: 0; }
+button { font: inherit; color: inherit; cursor: pointer; }
+button:disabled { cursor: default; }
+input, textarea, select { font: inherit; color: inherit; }
+code, pre { font-family: var(--numero); font-size: .86em; }
+
+.rosto { display: block; flex: none; overflow: visible; }
+
+/* O ponto que fecha as frases grandes. */
+.ponto {
+  display: inline-block;
+  width: .16em;
+  height: .16em;
+  margin-left: .05em;
+  background: var(--roxo);
+}
+
+.colado { white-space: nowrap; }
+
+/* Quadradinho de situação, com o nome dela ao lado. */
+.situacao::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 9px;
+  background: var(--atencao);
+  vertical-align: .06em;
+}
+
+.situacao.problema::before { background: var(--problema); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { animation: none !important; transition: none !important; }
+}
