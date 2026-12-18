@@ -1029,6 +1029,8 @@ button:disabled {
 
 .cartao .resumo {
   margin: 4px 0 0;
+  /* o lote de e-mails vem um destinatário por linha */
+  white-space: pre-wrap;
 }
 
 .cartao .irreversivel {

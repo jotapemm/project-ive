@@ -9,7 +9,7 @@ venha escrito dentro de um PDF. O cardápio é o limite físico do agente.
 from dataclasses import dataclass
 from typing import Any, Callable, Dict, List, Optional
 
-# nome -> {"func", "description", "input_schema", "efeito", "alvo"}
+# nome -> {"func", "description", "input_schema", "efeito", "alvo", "resumo"}
 _REGISTRO: Dict[str, Dict[str, Any]] = {}
 
 # Quanto uma ferramenta mexe no mundo — e, por isso, quem precisa aprovar.
@@ -43,7 +43,8 @@ class Alvo:
 
 def ferramenta(nome: str, descricao: str, schema: dict,
                efeito: str = "leitura",
-               alvo: Optional[Callable[[dict], Alvo]] = None):
+               alvo: Optional[Callable[[dict], Alvo]] = None,
+               resumo: Optional[Callable[[dict], str]] = None):
     """
     Decorator que registra uma função como ferramenta disponível ao modelo.
 
@@ -56,6 +57,10 @@ def ferramenta(nome: str, descricao: str, schema: dict,
     alvo: função que lê a entrada da chamada e diz onde ela vai mexer.
     Obrigatória em 'rascunho' — sem ela, não há como conferir se a escrita
     cabe no plano aprovado, e uma escrita que não dá pra conferir não entra.
+
+    resumo: função que transforma a entrada no texto do cartão de
+    aprovação. Opcional: sem ela, o cartão mostra `nome(arg=valor, ...)`,
+    que serve pra uma música e não serve pra um lote de 40 e-mails.
     """
     # As duas recusas acontecem ANTES de registrar: ferramenta mal
     # declarada não pode ficar meio-registrada no cardápio.
@@ -73,6 +78,7 @@ def ferramenta(nome: str, descricao: str, schema: dict,
             "input_schema": schema,
             "efeito": efeito,
             "alvo": alvo,
+            "resumo": resumo,
         }
         return func
 
@@ -119,6 +125,23 @@ def alvo_de(nome: str, entrada: dict) -> Optional[Alvo]:
     """Onde esta chamada vai mexer, ou None se a ferramenta não declara."""
     extrair = _meta(nome)["alvo"]
     return extrair(entrada) if extrair else None
+
+
+def resumo_de(nome: str, entrada: dict) -> Optional[str]:
+    """
+    O texto do cartão de aprovação, ou None para usar o padrão.
+
+    A entrada chega aqui ANTES de qualquer validação — veio do modelo e
+    pode estar torta. Um resumo que quebra não pode derrubar a pergunta,
+    então quebrou, cai no padrão.
+    """
+    montar = _REGISTRO.get(nome, {}).get("resumo")
+    if montar is None:
+        return None
+    try:
+        return montar(entrada)
+    except Exception:
+        return None
 
 
 def listar() -> List[str]:
