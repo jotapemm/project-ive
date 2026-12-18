@@ -7,6 +7,7 @@ de ser importada aqui.
 """
 
 from . import arquivos  # noqa: F401
+from . import correio  # noqa: F401
 from . import excel  # noqa: F401
 from . import historico  # noqa: F401
 from . import planilha  # noqa: F401

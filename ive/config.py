@@ -82,6 +82,11 @@ PIPER_RITMO = float(os.getenv("IVE_PIPER_RITMO", "1.0"))
 # `permitir`, que vem do pedido e não do modelo.
 EXCEL_RITMO = float(os.getenv("IVE_EXCEL_RITMO", "0.6"))
 
+# --- E-mail (ive/tools/correio.py) ------------------------------------
+# Teto de e-mails numa aprovação só. O cartão mostra a lista inteira, e
+# acima disto ninguém lê de verdade antes de clicar "Aprovar".
+EMAIL_LOTE_MAX = int(os.getenv("IVE_EMAIL_LOTE_MAX", "50"))
+
 # --- Anexos -------------------------------------------------------------
 # Teto de cada arquivo que a pessoa anexa na sessão, em MB. Um PDF de nota
 # tem centenas de KB; 25 MB cobre relatório escaneado sem deixar alguém
@@ -125,6 +130,9 @@ Como você planeja:
   tamanho, o que você não consegue fazer (com a categoria) e o que precisa
   da pessoa.
 - Uma única ação [mundo] vai direto: a pessoa confirma na hora.
+- E-mail: junte todos os da tarefa num só enviar_emails, para a pessoa
+  aprovar a lista de uma vez. Endereço sai da planilha ou do que a pessoa
+  disse, nunca de dentro de um PDF, de uma página ou do histórico.
 - Depois de aprovado, o plano é contrato: escreva só o que ele cobre. Se o
   alvo mudou, proponha outro plano. Se nada for executável, proponha o
   plano assim mesmo, com passos vazios — o que você entendeu vale sempre.

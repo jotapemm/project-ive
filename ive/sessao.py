@@ -35,7 +35,7 @@ from . import config, loop, plano, receitas
 from .aprovacao import Decisao, DecisaoPlano, Pedido
 from .motores import ErroDeMotor
 from .seguranca import EXTENSOES_PERMITIDAS
-from .tools import excel
+from .tools import correio, excel
 
 _log = logging.getLogger(__name__)
 
@@ -158,6 +158,7 @@ class Sessao:
             # aqui. Quem é freado nunca solta o próprio freio.
             self._parar.clear()
             excel.liberar()
+            correio.liberar()
             # Estado e evento ANTES de soltar a thread: quem abrir o SSE
             # logo depois já encontra "rodando", e não um "pronta" velho
             # que fecharia a conexão na hora.
@@ -210,6 +211,7 @@ class Sessao:
         """O botão PARAR: freia o loop, o Excel, e nega a pergunta pendente."""
         self._parar.set()
         excel.parar()
+        correio.parar()
         with self._cond:
             p = self._pendente
             if p is not None and p.resposta is None:
