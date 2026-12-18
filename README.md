@@ -430,7 +430,7 @@ pensando, zero cochilando ou na bandeja.
 
 ### A ilha
 
-Uma faixa pequena no topo da tela, por cima dos outros programas, na **mesma
+Uma faixa pequena por cima dos outros programas, que nasce no topo da tela, na **mesma
 conversa** da janela: o que se pede ou se responde numa aparece na outra.
 
 ```
@@ -450,7 +450,7 @@ ive/janela.py         tela cheia e foco, que só o Windows sabe
 - **Só aprova nela o que cabe nela:** até três passos, sem pendência. O resto
   abre a janela. Os botões nascem desligados por um instante, porque a pergunta
   aparece de repente onde alguém pode estar clicando.
-- Arrasta para os lados e para outro monitor; some com programa em tela cheia,
+- Arrasta para **qualquer lugar da tela**, e para outro monitor. Some com programa em tela cheia,
   menos quando ela espera por você. Para esconder: botão direito, ou Ajustes.
 
 **Peso, medido num i3:** com a ilha e a janela, 400 MB de memória reservada
