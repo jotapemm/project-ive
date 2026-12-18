@@ -26,7 +26,7 @@ const AQUI = import.meta.dirname;
 const RAIZ = dirname(AQUI);
 const DIST = join(RAIZ, "ui", "dist");
 const REGISTRO = join(RAIZ, "logs", "servidor.log");
-const ICONE = join(AQUI, "icones", "ive.ico");
+const ICONE = join(AQUI, "icones", "rosto.ico");
 const ABERTURA = `${ORIGEM}/_app/abertura`;
 
 const WEB = {
@@ -74,7 +74,7 @@ let perguntando = false;
 /* --- o que a tela pede ------------------------------------------------ */
 
 const json = (corpo, status = 200) => Response.json(corpo, { status });
-const VOLTANDO = { detail: "A IVE está voltando. Tente de novo em instantes." };
+const VOLTANDO = { detail: "A iVE está voltando. Tente de novo em instantes." };
 
 async function atender(pedido) {
   const d = destino(pedido.url, DIST);
@@ -158,7 +158,7 @@ function abrirJanela() {
     height: 800,
     minWidth: 960,
     minHeight: 640,
-    title: "IVE",
+    title: "iVE",
     icon: ICONE,
     backgroundColor: "#050509",
     webPreferences: WEB,
@@ -233,14 +233,14 @@ function soMicrofone() {
 
 function abrirBandeja() {
   bandeja = new Tray(ICONE);
-  bandeja.setToolTip("IVE");
+  bandeja.setToolTip("iVE");
   bandeja.on("click", mostrar);
   bandeja.on("balloon-click", mostrar);
   arrumarBandeja();
 }
 
 const menu = () => Menu.buildFromTemplate([
-  { label: "Abrir a IVE", click: mostrar },
+  { label: "Abrir a iVE", click: mostrar },
   {
     label: "Mostrar a ilha", type: "checkbox", checked: ajustes.valores.ilha,
     click: () => mudarAjustes({ ilha: !ajustes.valores.ilha }),
@@ -297,7 +297,7 @@ function vez(sim) {
   ilha.vez(sim);
   clearTimeout(lembrete);
   if (sim)
-    lembrete = setTimeout(() => balao("A IVE está esperando você",
+    lembrete = setTimeout(() => balao("A iVE está esperando você",
       "Ela parou numa pergunta e só segue com a sua resposta."), LEMBRAR);
 }
 
@@ -340,7 +340,7 @@ async function olharTela() {
 async function avisarQueContinua() {
   const marca = join(app.getPath("userData"), "avisou-da-bandeja");
   if (existsSync(marca)) return;
-  balao("A IVE continua aberta",
+  balao("A iVE continua aberta",
     "Ela fica aqui na bandeja. Para encerrar, clique nela com o botão direito e escolha Sair.");
   await writeFile(marca, "").catch(() => {});
 }
@@ -371,8 +371,8 @@ async function sair() {
     mostrar();
     const { response } = await dialog.showMessageBox(janela, {
       type: "question",
-      title: "Sair da IVE",
-      message: "A IVE está no meio de um trabalho.",
+      title: "Sair da iVE",
+      message: "A iVE está no meio de um trabalho.",
       detail: "Se você sair agora, ela para onde está. O que já foi escrito no rascunho continua lá.",
       buttons: ["Continuar trabalhando", "Parar e sair"],
       defaultId: 0,
@@ -423,8 +423,8 @@ async function comecar() {
   abrirJanela();
   atalhoPronto = ligarAtalho(ajustes.valores.atalho);
   if (!atalhoPronto)
-    balao("O atalho da IVE já está em uso",
-      "Outro programa usa essas teclas. Escolha outras em Ajustes, na janela da IVE.");
+    balao("O atalho da iVE já está em uso",
+      "Outro programa usa essas teclas. Escolha outras em Ajustes, na janela da iVE.");
   setInterval(olharTela, OLHAR_TELA);
   servidor.iniciar();
 }
