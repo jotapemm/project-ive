@@ -81,8 +81,8 @@ serve pra você ver o agente encontrar sozinho.
 
 Quatro coisas sustentam isso:
 
-**1. O cardápio é o limite.** `enviar_email` não existe em `ive/tools/` →
-é fisicamente impossível o agente enviar e-mail. Não importa o que ele alucine,
+**1. O cardápio é o limite.** `apagar_arquivo` não existe em `ive/tools/` →
+é fisicamente impossível o agente apagar arquivo. Não importa o que ele alucine,
 o que o prompt peça ou o que esteja escrito dentro de um PDF. Vale igual pela
 CLI, pelo modelo local e por rota HTTP — tem teste pros três.
 
@@ -576,9 +576,9 @@ ainda mais.
 - [x] **Semana 2** — mais leitura: PDF, listagem, inspeção de coluna
 - [x] **API + interface** — FastAPI, React/TS, duas famílias de rota
 - [x] **Motor trocável** — nuvem ou modelo local, sem mudar mais nada
-- [ ] **Semana 3** — primeira ferramenta de **escrita**, com portão de aprovação.
-      `enviar_email` **não envia**: grava numa fila. A tela mostra os N destinatários
-      (nome / e-mail / PDF anexo / valor), o humano confere e clica. Só então dispara.
+- [x] **Semana 3** — e-mail pelo Outlook do PC (`enviar_emails`, nível `mundo`).
+      Um lote por aprovação: o cartão mostra cada destinatário, assunto, anexo e o
+      começo do texto, e só então dispara. Ver "E-mail" abaixo.
 - [x] **Voz** — falar (síntese do Windows) e ouvir (Whisper local,
       push-to-talk). Camada de fora: o `loop.py` não mudou uma linha.
 - [x] **Memória** — busca em conversas antigas, e receitas do que já deu certo,
@@ -587,6 +587,36 @@ ainda mais.
 - [ ] **Voz própria** — clonagem (XTTS-v2 / F5-TTS) para uma voz que seja
       só do IVE. Roda, mas é lento demais sem GPU; fica para quando houver.
 - [ ] Depois — React Native apontando pro mesmo servidor
+
+## E-mail — `ive/tools/correio.py`
+
+Pelo **Outlook clássico** instalado e logado no PC, via COM (o mesmo caminho
+do xlwings). Nenhuma senha no `.env`.
+
+```
+"manda o boleto de agosto pra cada cliente"
+  → ler_planilha / extrair_cnpj_do_pdf          (leitura, sem portão)
+  → enviar_emails([...os 40...])                (mundo: UM cartão, a lista inteira)
+  → você lê, aprova                             → Caixa de Saída do Outlook
+```
+
+| trava | por quê |
+|---|---|
+| um lote, uma aprovação, a lista inteira no cartão | 40 cliques ensinam a clicar sem ler; um cartão com 40 linhas, não |
+| o lote inteiro é conferido antes de abrir o Outlook | endereço torto no 37º não deixa os 36 primeiros saírem |
+| PDF com CNPJ dentro exige o `cnpj` do destinatário, e ele tem que estar no PDF | o boleto da Alfa não vai pra Beta |
+| um endereço por e-mail, sem CC/CCO | cópia oculta é destinatário que ninguém lê no cartão |
+| anexo só de `dados/`, pela jaula | `../.env` anexado é o vazamento perfeito |
+| teto `IVE_EMAIL_LOTE_MAX` (50) | acima disso ninguém lê o cartão de verdade |
+| PARAR checado entre um e-mail e outro | — |
+
+O resultado diz **"entregue ao Outlook"** (Caixa de Saída), não "entregue ao
+cliente": a IVE não vê se chegou, e não diz que fez o que não viu.
+
+**Limite conhecido:** boleto tem dois CNPJs, o do cliente e o do escritório.
+Se o modelo informar o CNPJ do **escritório** como destinatário, ele está
+em todo boleto e a conferência passa. O cartão mostra o CNPJ de cada linha
+justamente para isso saltar aos olhos.
 
 ### Antes da Semana 3, decidir
 
