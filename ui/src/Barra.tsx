@@ -1,6 +1,6 @@
 /**
- * A barra da esquerda: a marca, o que começa uma conversa, a conversa atual
- * e, embaixo, os ajustes e quem está usando.
+ * A barra da esquerda: a marca, o que começa uma conversa, as rotinas da
+ * empresa, as conversas e, embaixo, os ajustes e quem está usando.
  *
  * Recolhida, ela vira uma coluna de ícones. Numa janela estreita já nasce
  * assim.
@@ -8,6 +8,7 @@
 
 import { useState } from "react";
 import type * as api from "./api";
+import { ListaDeConversas } from "./ListaDeConversas";
 import { AjustesDaIlha } from "./AjustesDaIlha";
 import { casca } from "./casca";
 import { amostra } from "./frases";
@@ -17,18 +18,29 @@ import type { Preferencias } from "./voz";
 import "./barra.css";
 
 const LINHAS = "M4 7h16M4 12h16M4 17h16";
+const CODIGO = "M8 8l-4 4 4 4M16 8l4 4-4 4";
 const CONTROLES = "M4 8h9M19 8h1M4 16h1M11 16h9M16 5v6M8 13v6";
 
 export function Barra({
-  saude, nome, atual, vozPref, aoTrocarNome, aoLimpar, aoTrocarVoz, aoFalar,
+  saude, nome, rotinas, conversas, atual, vendo, tecnico, vozPref,
+  aoTrocarNome, aoLimpar, aoVerConversa, aoPedir, aoTrocarTecnico, aoTrocarVoz, aoFalar,
 }: {
   saude: api.Saude | null;
   nome: string;
-  /** O primeiro pedido da conversa aberta, se houver uma. */
-  atual?: string;
+  rotinas: api.Rotina[];
+  conversas: api.ConversaNaLista[];
+  /** A conversa de agora, e a que está na tela (pode ser uma antiga). */
+  atual: string | null;
+  vendo: string | null;
+  /** Modo avançado ligado. */
+  tecnico: boolean;
   vozPref: Preferencias;
   aoTrocarNome: (n: string) => void;
   aoLimpar: () => void;
+  aoVerConversa: (sessao: string) => void;
+  /** Escreve o pedido na caixa, sem enviar. */
+  aoPedir: (pedido: string) => void;
+  aoTrocarTecnico: (sim: boolean) => void;
   aoTrocarVoz: (p: Preferencias) => void;
   aoFalar: (texto: string) => void;
 }) {
@@ -69,14 +81,10 @@ export function Barra({
         <span>Novo</span>
       </button>
 
-      <div className="rolagem">
-        {atual && (
-          <>
-            <h2>Conversas</h2>
-            <p className="conversa-atual" aria-current="true" title={atual}><span>{atual}</span></p>
-          </>
-        )}
-      </div>
+      <ListaDeConversas
+        rotinas={rotinas} conversas={conversas} atual={atual} vendo={vendo}
+        aoEscolher={aoVerConversa} aoPedir={aoPedir}
+      />
 
       <footer>
         {ajustando && !recolhida && (
@@ -85,6 +93,15 @@ export function Barra({
             <Ajustes saude={saude} pref={vozPref} aoTrocar={aoTrocarVoz} aoFalar={aoFalar} />
           </div>
         )}
+        <button
+          className="linha" role="switch" aria-checked={tecnico}
+          onClick={() => aoTrocarTecnico(!tecnico)}
+          title="Mostra o terminal, o mapa de execução e os detalhes técnicos"
+        >
+          <Traco d={CODIGO} />
+          <span>Modo avançado</span>
+          <i className="chave" aria-hidden />
+        </button>
         <button
           className={`linha ${ajustando ? "aberta" : ""}`}
           onClick={() => {
