@@ -29,26 +29,23 @@ export function lugar({ monitores, principal, guardado, largura, altura }) {
 }
 
 /** O tamanho da janela transparente em que ela se desenha. Cresce se precisar. */
-const PALCO = { largura: 700, altura: 320 };
+const PALCO = { largura: 1280, altura: 560 };
 
 /**
  * A janela fica PARADA, maior que o desenho, e a ilha cresce e encolhe dentro
  * dela: mexer no tamanho de uma janela a cada quadro treme no Windows. O que
  * sobra em volta é recortado (ver setShape, no ilha.mjs), e não segura clique.
  *
+ * Ela quieta cai sempre no meio da janela, com espaço para crescer a qualquer
+ * lado. A janela pode passar da beirada da tela; o desenho, nunca. Se fosse a
+ * janela a parar na borda, arrastar faria o desenho pular dentro dela.
+ *
  * `desenho` é onde ela cai dentro da janela.
  */
 export function palco(op) {
-  const { monitores, principal, guardado } = op;
-  const { workArea: area } = monitores.find((m) => m.id === guardado.monitor) ?? principal;
   const alvo = lugar(op), quieta = lugar({ ...op, largura: REPOUSO, altura: REPOUSO });
-  const width = Math.min(area.width, Math.max(PALCO.largura, alvo.width + 2 * FOLGA));
-  const height = Math.min(area.height, Math.max(PALCO.altura, alvo.height + 2 * FOLGA));
-  // Medido a partir dela quieta, que não muda quando ela cresce.
-  const x = prende(Math.round(area.x + area.width * guardado.fracao - width / 2),
-    area.x, area.x + area.width - width);
-  const y = prende((guardado.descida ?? 0) > 0.5 ? quieta.y + REPOUSO + FOLGA - height : quieta.y - FOLGA,
-    area.y, area.y + area.height - height);
+  const width = Math.max(PALCO.largura, 2 * alvo.width), height = Math.max(PALCO.altura, 2 * alvo.height);
+  const x = Math.round(quieta.x + (REPOUSO - width) / 2), y = Math.round(quieta.y + (REPOUSO - height) / 2);
   return { janela: { x, y, width, height }, desenho: { ...alvo, x: alvo.x - x, y: alvo.y - y } };
 }
 
