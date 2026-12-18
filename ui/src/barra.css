@@ -43,12 +43,12 @@
 /* Some por opacidade, e só depois deixa de existir para o teclado. */
 .barra .marca,
 .barra .rolagem,
-.barra .linha > span:last-child {
+.barra .linha > span {
   transition: opacity .18s ease, visibility 0s;
 }
 
 .recolhida .rolagem,
-.recolhida .linha > span:last-child:not(.avatar) {
+.recolhida .linha > span:not(.avatar, .icone-mais) {
   opacity: 0;
   visibility: hidden;
 }
@@ -74,7 +74,7 @@
 }
 
 .linha > svg { flex: none; width: 18px; height: 18px; }
-.linha > span:last-child { overflow: hidden; text-overflow: ellipsis; }
+.linha > span { overflow: hidden; text-overflow: ellipsis; }
 .linha:hover,
 .linha.aberta { background: var(--item-quente); color: var(--texto); }
 
@@ -153,19 +153,38 @@
 
 .barra h2 { padding: 0 11px; font-size: 13px; font-weight: 600; color: var(--fraco); }
 
-.conversa-atual {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-top: 8px;
-  padding: 8px 11px;
+.barra .rolagem section + section { margin-top: 20px; }
+
+.item {
+  position: relative;
+  display: block;
+  width: 100%;
+  min-height: 34px;
+  margin-top: 2px;
+  padding: 0 11px;
+  border: 0;
   border-radius: var(--raio-p);
-  background: var(--item);
+  background: transparent;
+  color: var(--fraco);
+  text-align: left;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
-.conversa-atual span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.item:hover { background: var(--item-quente); color: var(--texto); }
+.item[aria-current="true"] { background: var(--item); color: var(--texto); }
 
-.conversa-atual::before { content: ""; flex: none; width: 7px; height: 7px; background: var(--roxo); }
+/* A conversa de agora tem o ponto: dá para voltar a ela de qualquer antiga. */
+.item.viva { padding-left: 29px; }
+.item.viva::before { content: ""; position: absolute; left: 11px; top: 50%; width: 7px; height: 7px; margin-top: -3.5px; background: var(--roxo); }
+
+/* A chave do modo avançado: quadrada, como os outros sinais. */
+.linha .chave { position: relative; flex: none; width: 30px; height: 17px; margin-left: auto; border-radius: 4px; background: var(--borda-forte); transition: background-color .2s; }
+.linha .chave::after { content: ""; position: absolute; left: 2px; top: 2px; width: 13px; height: 13px; border-radius: 2px; background: var(--fraco); transition: transform .25s var(--pouso), background-color .2s; }
+[aria-checked="true"] .chave { background: var(--roxo); }
+[aria-checked="true"] .chave::after { background: #fff; transform: translateX(13px); }
+.recolhida .chave { display: none; }
 
 /* --- ajustes --------------------------------------------------------------- */
 
@@ -220,7 +239,7 @@
 }
 
 /* Janela baixa: os ajustes rolam, e o nome de quem usa continua à vista. */
-.paineis { max-height: calc(100vh - 216px); overflow-y: auto; }
+.paineis { max-height: calc(100vh - 256px); overflow-y: auto; }
 
 .ajustes + .ajustes { padding-top: 14px; border-top: 1px solid var(--borda); }
 .ajustes .atalho { display: grid; gap: 6px; }
