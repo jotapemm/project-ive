@@ -15,10 +15,11 @@
  *     aparece de repente onde alguém pode estar clicando.
  */
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import * as api from "./api";
 import { porExtenso } from "./atalho";
 import type { Ajustes, Casca } from "./casca";
+import { useElastico } from "./elastico";
 import { cabeNaIlha, estacoes, pendenteDe } from "./conversa";
 import { criarEscuta } from "./escuta";
 import * as escolha from "./escolha";
@@ -47,6 +48,7 @@ const APRESENTAR = 8000; // ms com o atalho escrito, ao abrir
 const NA_TELA = { ive: 20_000, erro: 60_000 }; // ms com o resultado à vista
 const ARMAR = 800; // ms até os botões de decidir valerem
 const ARRASTAR = 4; // px de mouse até deixar de ser clique
+const SAIR = 220; // ms com o mouse fora até ela se fechar: passar raspando não conta
 
 export function Faixa({ casca }: { casca: Casca }) {
   const [saude, setSaude] = useState<api.Saude | null>(null);
@@ -183,19 +185,19 @@ export function Faixa({ casca }: { casca: Casca }) {
     return () => largar.forEach((f) => f());
   }, [casca, mic.cancelar]);
 
-  // A janela da ilha tem o tamanho exato do que está desenhado.
-  const caixa = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    const el = caixa.current!;
-    const medir = () => {
-      const r = el.getBoundingClientRect();
-      casca.ilha.tamanho(vista === "nada" ? 0 : r.width, vista === "nada" ? 0 : r.height);
-    };
-    medir();
-    const ro = new ResizeObserver(medir);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [casca, vista]);
+  // O mouse entrou: abre na hora. Saiu: espera um pouco, porque ela mesma
+  // muda de tamanho debaixo dele.
+  const saindo = useRef(0);
+  function passar(dentro: boolean) {
+    clearTimeout(saindo.current);
+    if (dentro) setPerto(true);
+    else saindo.current = window.setTimeout(() => setPerto(false), SAIR);
+  }
+
+  // O que está escrito nela, em uma palavra: mudou, ela cresce ou encolhe.
+  const dica = vista === "quieta" && !perto && apresentando && !!teclas && !emFoco;
+  const cena = vista !== "quieta" ? vista : queixa ? "queixa" : perto ? "perto" : dica ? "dica" : "quieta";
+  const { pilula, miolo, conteudo, sombra } = useElastico(casca, cena, vista !== "nada");
 
   /* --- escrever ---------------------------------------------------------- */
 
@@ -254,97 +256,101 @@ export function Faixa({ casca }: { casca: Casca }) {
   };
 
   return (
-    <div className="moldura" ref={caixa}>
-      <div
-        className={`ilha ${vista} ${arrastando ? "arrastando" : ""}`}
-        onPointerEnter={() => setPerto(true)}
-        onPointerLeave={() => setPerto(false)}
-        onContextMenu={(e) => {
-          e.preventDefault();
-          casca.ilha.menu();
-        }}
-        onKeyDown={(e) => {
-          if (e.key === "Escape") largar();
-        }}
-        {...arrasto}
-      >
+    <div
+      ref={pilula}
+      className={`ilha ${vista} ${arrastando ? "arrastando" : ""}`}
+      onPointerEnter={() => passar(true)}
+      onPointerLeave={() => passar(false)}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        casca.ilha.menu();
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") largar();
+      }}
+      {...arrasto}
+    >
+      {/* O que acabou de sair de cena, sumindo. Quem põe e tira é o elastico.ts. */}
+      <div className="sombra" ref={sombra} aria-hidden />
+      <div className="miolo" ref={miolo}>
         <Rosto expressao={expressao} tamanho={vista === "ouvindo" ? 52 : 34} volume={mic.nivel} />
+        <div className="conteudo" ref={conteudo} key={cena}>
+          {vista === "quieta" && queixa && <p className="situacao" role="alert">{queixa}</p>}
+          {cena === "dica" && <p>{teclas} para falar</p>}
+          {vista === "quieta" && !queixa && perto && (
+            <>
+              <button className="icone" onClick={ouvir} aria-label="Falar com a IVE" title={teclas ? `Falar (${teclas})` : "Falar"}>
+                <Traco d={MICROFONE} />
+              </button>
+              <button className="icone" onClick={escrever} aria-label="Escrever para a IVE" title="Escrever">
+                <Traco d={LAPIS} />
+              </button>
+              {abrir}
+            </>
+          )}
 
-        {vista === "quieta" && queixa && <p className="situacao" role="alert">{queixa}</p>}
-        {vista === "quieta" && !queixa && !perto && apresentando && teclas && !emFoco && <p>{teclas} para falar</p>}
-        {vista === "quieta" && !queixa && perto && (
-          <>
-            <button className="icone" onClick={ouvir} aria-label="Falar com a IVE" title={teclas ? `Falar (${teclas})` : "Falar"}>
-              <Traco d={MICROFONE} />
-            </button>
-            <button className="icone" onClick={escrever} aria-label="Escrever para a IVE" title="Escrever">
-              <Traco d={LAPIS} />
-            </button>
-            {abrir}
-          </>
-        )}
+          {vista === "escrevendo" && (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!rascunho.trim()) return;
+                mandar(rascunho, false);
+                setRascunho("");
+                largar();
+              }}
+            >
+              <input
+                ref={campo}
+                value={rascunho}
+                onChange={(e) => setRascunho(e.target.value)}
+                placeholder="O que eu resolvo para você?"
+                aria-label="Pedido para a IVE"
+                maxLength={2000}
+              />
+              <button className="icone cheio" disabled={!rascunho.trim()} aria-label="Enviar" title="Enviar">
+                <Traco d={SUBIR} />
+              </button>
+            </form>
+          )}
 
-        {vista === "escrevendo" && (
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (!rascunho.trim()) return;
-              mandar(rascunho, false);
-              setRascunho("");
-              largar();
-            }}
-          >
-            <input
-              ref={campo}
-              value={rascunho}
-              onChange={(e) => setRascunho(e.target.value)}
-              placeholder="O que eu resolvo para você?"
-              aria-label="Pedido para a IVE"
-              maxLength={2000}
-            />
-            <button className="icone cheio" disabled={!rascunho.trim()} aria-label="Enviar" title="Enviar">
-              <Traco d={SUBIR} />
-            </button>
-          </form>
-        )}
+          {vista === "ouvindo" && (
+            <>
+              <p role="status"><b>Ouvindo</b>{teclas && <small>{teclas} quando acabar</small>}</p>
+              <button onClick={mic.cancelar}>Cancelar</button>
+            </>
+          )}
 
-        {vista === "ouvindo" && (
-          <>
-            <p role="status"><b>Ouvindo</b>{teclas && <small>{teclas} quando acabar</small>}</p>
-            <button onClick={mic.cancelar}>Cancelar</button>
-          </>
-        )}
+          {vista === "entendendo" && <p role="status"><b>Entendendo</b></p>}
 
-        {vista === "entendendo" && <p role="status"><b>Entendendo</b></p>}
+          {vista === "trabalhando" && (
+            <>
+              <Estacoes s={s} />
+              <p role="status" className="frase">
+                {s.plano?.passos.find((p) => p.numero === s.plano!.agora)?.descricao
+                  ?? estadoPorExtenso(expressao, segundos, modelo?.motor === "local")}
+              </p>
+              {segundos >= 3 && <time aria-hidden>{tempo(segundos)}</time>}
+              <button onClick={s.parar}>Parar</button>
+            </>
+          )}
 
-        {vista === "trabalhando" && (
-          <>
-            <Estacoes s={s} />
-            <p role="status" className="frase">
-              {s.plano?.passos.find((p) => p.numero === s.plano!.agora)?.descricao
-                ?? estadoPorExtenso(expressao, segundos, modelo?.motor === "local")}
-            </p>
-            {segundos >= 3 && <time aria-hidden>{tempo(segundos)}</time>}
-            <button onClick={s.parar}>Parar</button>
-          </>
-        )}
+          {vista === "vez" && pergunta && (
+            <Pergunta pergunta={pergunta} armado={armado} aoVer={() => casca.janela.mostrar()}
+              aoResponder={responder} botoes={decidir} />
+          )}
 
-        {vista === "vez" && pergunta && (
-          <Pergunta pergunta={pergunta} armado={armado} aoVer={() => casca.janela.mostrar()}
-            aoResponder={responder} botoes={decidir} />
-        )}
-
-        {(vista === "fechou" || vista === "problema") && novidade && (
-          <>
-            <p role="status" className={`frase ${vista === "problema" ? "situacao problema" : ""}`}>
-              {resumo((novidade as { texto: string }).texto) || ESTADO.feliz}
-            </p>
-            <button onClick={() => casca.janela.mostrar()}>Abrir</button>
-            <button className="icone" onClick={() => setVisto(novidade)} aria-label="Dispensar" title="Dispensar">
-              <Traco d={FECHAR} />
-            </button>
-          </>
-        )}
+          {(vista === "fechou" || vista === "problema") && novidade && (
+            <>
+              <p role="status" className={`frase ${vista === "problema" ? "situacao problema" : ""}`}>
+                {resumo((novidade as { texto: string }).texto) || ESTADO.feliz}
+              </p>
+              <button onClick={() => casca.janela.mostrar()}>Abrir</button>
+              <button className="icone" onClick={() => setVisto(novidade)} aria-label="Dispensar" title="Dispensar">
+                <Traco d={FECHAR} />
+              </button>
+            </>
+          )}
+        </div>
       </div>
     </div>
   );
