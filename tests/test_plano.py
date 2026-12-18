@@ -164,3 +164,31 @@ def test_mundo_pergunta_sempre_mesmo_no_plano():
 
 def test_chamada_malformada_e_fora_do_plano():
     assert plano.classificar(PLANO, "automatico", set(), "escrever_celulas", {}) == ("fora_do_plano", None)
+
+
+# --- qual passo está andando ---------------------------------------------
+
+def test_passo_de_diz_o_numero_da_estacao():
+    p = plano.ler_plano({
+        "entendimento": "x", "tamanho": "x", "limites": [], "precisa_do_usuario": [],
+        "passos": [
+            {"descricao": "ler", "ferramenta": "ler_planilha", "alvo": "clientes_agosto.xlsx",
+             "faixa": "", "reversivel": True},
+            {"descricao": "ler outra", "ferramenta": "ler_planilha", "alvo": "clientes_julho.xlsx",
+             "faixa": "", "reversivel": True},
+            {"descricao": "marcar", "ferramenta": "escrever_celulas", "alvo": "clientes_agosto.xlsx",
+             "faixa": "F1:F9", "reversivel": True},
+        ],
+    })
+    assert plano.passo_de(p, "ler_planilha", {"caminho": "clientes_julho.xlsx"}) == 2
+    assert plano.passo_de(p, "escrever_celulas", F2) == 3
+    # escrita que o plano não cobre não acende estação nenhuma
+    fora = {"caminho": "clientes_agosto.xlsx", "celulas": [{"endereco": "G2", "valor": "x"}]}
+    assert plano.passo_de(p, "escrever_celulas", fora) is None
+    assert plano.passo_de(p, "listar_arquivos", {}) is None
+    assert plano.passo_de(None, "ler_planilha", {}) is None
+
+
+def test_passo_de_aguenta_entrada_torta():
+    assert plano.passo_de(PLANO, "escrever_celulas", {}) is None
+    assert plano.passo_de(PLANO, "tocar_musica", {}) == 2
