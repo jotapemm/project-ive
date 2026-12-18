@@ -81,3 +81,40 @@ def test_todo_evento_tem_hora(roteiro):
     s = sessao.Sessao()
     s.mandar("oi")
     assert all(abs(e["t"] - time.time()) < 60 for e in _ate_terminar(s))
+
+
+def test_tabela_grande_vai_cortada_para_o_modelo_e_inteira_para_a_tela(roteiro):
+    """Com 60 clientes a tabela não cabia no modelo local, e o pedido morria."""
+    nome = "_teste_tabelona"
+    tudo = [{"cliente": f"Cliente {i}", "situacao": "pronto", "motivo": "x" * 80} for i in range(300)]
+
+    @registry.ferramenta(nome=nome, descricao="x", tabela=True,
+                         schema={"type": "object", "properties": {}, "required": []})
+    def tabelona():
+        return {"contagem": {"pronto": 300}, "linhas": tudo}
+    try:
+        motor = roteiro(chamadas((nome, {})), texto("300 prontos"))
+        s = sessao.Sessao()
+        s.mandar("monta")
+        ev = _ate_terminar(s)
+    finally:
+        registry._REGISTRO.pop(nome, None)
+    assert [len(e["resultado"]["linhas"]) for e in ev if e["tipo"] == "dados"] == [300]
+    visto = str(motor.vistos[1])
+    assert "Cliente 0" in visto and "Cliente 299" not in visto
+    assert len(visto) < registry.TETO_DA_TABELA + 1500
+    assert "de 300" in visto and "'pronto': 300" in visto.replace('"', "'")
+
+
+def test_o_corte_nunca_esconde_a_lista_curta(monkeypatch):
+    """Cortada a zero, ela disse "não há boletos sem cliente". Havia um."""
+    r = {"linhas": [{"cliente": f"C{i}", "motivo": "x" * 80} for i in range(60)],
+         "boletos_sem_cliente": [{"arquivo": "EMPRESA QUE SAIU.pdf"}]}
+    curta = registry.para_o_modelo("preparar_envios", r)
+    assert curta["boletos_sem_cliente"] == r["boletos_sem_cliente"]
+    assert 0 < len(curta["linhas"]) < 15 and list(curta)[:2] == list(r)
+
+
+def test_tabela_pequena_vai_como_e():
+    r = {"linhas": [{"a": 1}]}
+    assert registry.para_o_modelo("ler_planilha", r) is r
