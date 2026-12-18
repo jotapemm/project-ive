@@ -2,19 +2,24 @@
  * A casca: o programa de Windows em volta da IVE.
  *
  * Liga o Python (servidor.mjs), mostra a interface compilada (ui/dist) numa
- * janela e fica na bandeja. Ela não sabe nada de planilha nem de modelo:
- * quem trabalha é o Python, quem desenha é a interface.
+ * janela e na ilha do topo da tela (ilha.mjs), e fica na bandeja. Ela não
+ * sabe nada de planilha nem de modelo: quem trabalha é o Python, quem desenha
+ * é a interface.
  *
- *   janela ──ive-app://tela/──► atender() ──► arquivo de ui/dist
- *                                  │
- *                                  └─ /api ──(crachá)──► Python em 127.0.0.1
+ *   janela e ilha ──ive-app://tela/──► atender() ──► arquivo de ui/dist
+ *                                          │
+ *                                          └─ /api ──(crachá)──► Python em 127.0.0.1
  */
 
 import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, extname, join } from "node:path";
-import { app, BrowserWindow, dialog, Menu, nativeTheme, net, protocol, session, shell, Tray } from "electron";
+import {
+  app, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, nativeTheme, net, protocol, session, shell, Tray,
+} from "electron";
+import { Ajustes } from "./ajustes.mjs";
 import { destino, ESQUEMA, navegacao, ORIGEM } from "./endereco.mjs";
+import { Ilha } from "./ilha.mjs";
 import { Servidor } from "./servidor.mjs";
 
 const AQUI = import.meta.dirname;
@@ -23,6 +28,17 @@ const DIST = join(RAIZ, "ui", "dist");
 const REGISTRO = join(RAIZ, "logs", "servidor.log");
 const ICONE = join(AQUI, "icones", "ive.ico");
 const ABERTURA = `${ORIGEM}/_app/abertura`;
+
+const WEB = {
+  preload: join(AQUI, "ponte.cjs"),
+  contextIsolation: true,
+  sandbox: true,
+  nodeIntegration: false,
+  spellcheck: false, // o corretor do Electron baixa o dicionário do Google
+};
+
+const OLHAR_TELA = 2000; // ms entre uma pergunta e outra sobre tela cheia
+const LEMBRAR = 5 * 60_000; // esperando pela pessoa há tanto tempo, avisa uma vez
 
 const TIPOS = {
   ".html": "text/html; charset=utf-8",
@@ -48,6 +64,10 @@ const SO_NOSSO = [
 let janela = null;
 let bandeja = null;
 let servidor = null;
+let ilha = null;
+let ajustes = null;
+let atalhoPronto = false;
+let lembrete = null;
 let saindo = false;
 let perguntando = false;
 
@@ -141,14 +161,13 @@ function abrirJanela() {
     title: "IVE",
     icon: ICONE,
     backgroundColor: "#050509",
-    webPreferences: {
-      contextIsolation: true,
-      sandbox: true,
-      nodeIntegration: false,
-      spellcheck: false, // o corretor do Electron baixa o dicionário do Google
-    },
+    webPreferences: WEB,
   });
   janela.loadURL(ABERTURA);
+
+  // Com a janela na frente, a ilha se encolhe: seriam duas telas dizendo o mesmo.
+  janela.on("focus", () => ilha.mandar("foco", true));
+  janela.on("blur", () => ilha.mandar("foco", false));
 
   // Fechar esconde: quem encerra é o "Sair" da bandeja.
   janela.on("close", (e) => {
@@ -215,23 +234,113 @@ function soMicrofone() {
 function abrirBandeja() {
   bandeja = new Tray(ICONE);
   bandeja.setToolTip("IVE");
-  bandeja.setContextMenu(Menu.buildFromTemplate([
-    { label: "Abrir a IVE", click: mostrar },
-    { type: "separator" },
-    { label: "Sair", click: sair },
-  ]));
   bandeja.on("click", mostrar);
+  bandeja.on("balloon-click", mostrar);
+  arrumarBandeja();
+}
+
+const menu = () => Menu.buildFromTemplate([
+  { label: "Abrir a IVE", click: mostrar },
+  {
+    label: "Mostrar a ilha", type: "checkbox", checked: ajustes.valores.ilha,
+    click: () => mudarAjustes({ ilha: !ajustes.valores.ilha }),
+  },
+  { type: "separator" },
+  { label: "Sair", click: sair },
+]);
+
+const arrumarBandeja = () => bandeja.setContextMenu(menu());
+const balao = (title, content) => bandeja.displayBalloon({ icon: ICONE, title, content });
+
+/* --- a ilha e o atalho --------------------------------------------------- */
+
+const lerAjustes = () => ({ ilha: ajustes.valores.ilha, atalho: ajustes.valores.atalho, atalhoPronto });
+
+/** Pede o atalho ao Windows. Falso = outro programa já usa, ou não existe. */
+function ligarAtalho(teclas) {
+  try {
+    return globalShortcut.register(teclas, () => (ilha.conteudo ? ilha.mandar("atalho") : mostrar()));
+  } catch {
+    return false; // combinação que o Electron não entende
+  }
+}
+
+function mudarAjustes({ ilha: ligada, atalho }) {
+  if (typeof atalho === "string" && atalho !== ajustes.valores.atalho) {
+    // O velho só sai se o novo entrar: ninguém fica sem atalho por engano.
+    const velho = ajustes.valores.atalho;
+    if (!ligarAtalho(atalho)) return { ...lerAjustes(), atalhoPronto: false };
+    if (atalhoPronto) globalShortcut.unregister(velho);
+    atalhoPronto = true;
+    ajustes.mudar({ atalho });
+  }
+  if (typeof ligada === "boolean" && ligada !== ajustes.valores.ilha) {
+    ajustes.mudar({ ilha: ligada });
+    if (!ligada) ilha.fechar();
+    else if (servidor.estado.fase === "pronto") ilha.abrir();
+  }
+  arrumarBandeja();
+  const agora = lerAjustes();
+  for (const c of [janela?.webContents, ilha.conteudo]) c?.send("ajustes", agora);
+  return agora;
+}
+
+/** Com o microfone aberto, o Esc é da IVE em qualquer programa. Só então. */
+function ouvindo(sim) {
+  ilha.ouvindo(sim);
+  if (!sim) globalShortcut.unregister("Escape");
+  else if (!globalShortcut.isRegistered("Escape"))
+    globalShortcut.register("Escape", () => ilha.mandar("cancelar"));
+}
+
+function vez(sim) {
+  ilha.vez(sim);
+  clearTimeout(lembrete);
+  if (sim)
+    lembrete = setTimeout(() => balao("A IVE está esperando você",
+      "Ela parou numa pergunta e só segue com a sua resposta."), LEMBRAR);
+}
+
+function ouvirTelas() {
+  // Só as nossas telas falam por aqui, e elas só carregam o que é nosso.
+  const nossa = (e) => navegacao(e.senderFrame?.url ?? "") === "fica";
+  const em = (canal, fazer) => ipcMain.on(canal, (e, ...args) => nossa(e) && fazer(...args));
+  em("ilha:tamanho", (l, a) => ilha.tamanho(l, a));
+  em("ilha:focar", (sim) => ilha.focar(sim));
+  em("ilha:arrastar", () => ilha.arrastar());
+  em("ilha:soltar", () => ilha.soltar());
+  em("ilha:menu", () => menu().popup());
+  em("ilha:vez", vez);
+  em("ilha:ouvindo", ouvindo);
+  em("janela:mostrar", mostrar);
+  ipcMain.handle("ajustes:ler", (e) => (nossa(e) ? lerAjustes() : null));
+  ipcMain.handle("ajustes:mudar", (e, novo) => (nossa(e) ? mudarAjustes(novo ?? {}) : null));
+}
+
+/** Guarda em que programa a pessoa estava, ou a põe de volta nele. */
+async function foco(vez) {
+  try {
+    return (await (await aoPython(`/foco/${vez}`, { method: "POST" })).json()).feito;
+  } catch {
+    return false;
+  }
+}
+
+async function olharTela() {
+  if (servidor.estado.fase !== "pronto" || !ilha.conteudo) return;
+  try {
+    ilha.telaCheia((await (await aoPython("/tela-cheia")).json()).cheia);
+  } catch {
+    /* ocupado agora: pergunta de novo daqui a pouco */
+  }
 }
 
 /** Uma vez na vida: depois disso a pessoa já sabe onde ela fica. */
 async function avisarQueContinua() {
   const marca = join(app.getPath("userData"), "avisou-da-bandeja");
   if (existsSync(marca)) return;
-  bandeja.displayBalloon({
-    icon: ICONE,
-    title: "A IVE continua aberta",
-    content: "Ela fica aqui na bandeja. Para encerrar, clique nela com o botão direito e escolha Sair.",
-  });
+  balao("A IVE continua aberta",
+    "Ela fica aqui na bandeja. Para encerrar, clique nela com o botão direito e escolha Sair.");
   await writeFile(marca, "").catch(() => {});
 }
 
@@ -276,6 +385,8 @@ async function sair() {
   }
   saindo = true;
   janela?.hide();
+  ilha.fechar();
+  globalShortcut.unregisterAll();
   // Encerrar a conversa é o que faz a IVE soltar o Excel direito.
   await Promise.allSettled(conversas.map((c) => aoPython(`/sessoes/${c.id}`, { method: "DELETE" })));
   await servidor.parar();
@@ -289,6 +400,8 @@ protocol.registerSchemesAsPrivileged([
   { scheme: ESQUEMA, privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } },
 ]);
 app.setAppUserModelId("br.ipex.ive");
+// A janela e a ilha são o mesmo site: num processo só, a ilha quase não pesa.
+app.commandLine.appendSwitch("process-per-site");
 nativeTheme.themeSource = "dark";
 Menu.setApplicationMenu(null);
 
@@ -296,12 +409,22 @@ async function comecar() {
   await mkdir(dirname(REGISTRO), { recursive: true });
   servidor = new Servidor({ raiz: RAIZ, registro: REGISTRO });
   servidor.on("estado", ({ fase }) => {
+    if (fase === "pronto") return ilha.abrir();
+    ilha.esperar();
     if (fase === "falhou") janela?.loadURL(ABERTURA);
   });
+  ajustes = new Ajustes(join(app.getPath("userData"), "ajustes.json"));
+  ilha = new Ilha({ endereco: `${ORIGEM}/ilha.html`, ajustes, web: WEB, foco });
+  ouvirTelas();
   protocol.handle(ESQUEMA, atender);
   soMicrofone();
   abrirBandeja();
   abrirJanela();
+  atalhoPronto = ligarAtalho(ajustes.valores.atalho);
+  if (!atalhoPronto)
+    balao("O atalho da IVE já está em uso",
+      "Outro programa usa essas teclas. Escolha outras em Ajustes, na janela da IVE.");
+  setInterval(olharTela, OLHAR_TELA);
   servidor.iniciar();
 }
 
