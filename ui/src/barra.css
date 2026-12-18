@@ -188,9 +188,11 @@
 
 /* --- ajustes --------------------------------------------------------------- */
 
+/* Um painel aberto rola por dentro: os botões de baixo nunca saem da tela. */
 .barra footer {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
   gap: 2px;
   margin: 12px -12px 0;
   padding: 12px 12px 0;
@@ -238,8 +240,9 @@
   .barra:not(.recolhida) + .principal { margin-left: 64px; }
 }
 
-/* Janela baixa: os ajustes rolam, e o nome de quem usa continua à vista. */
-.paineis { max-height: calc(100vh - 256px); overflow-y: auto; }
+.barra header, .barra .linha, .barra footer > * { flex: none; }
+.barra footer > .paineis, .barra footer > .conexoes { flex: 0 1 auto; min-height: 0; }
+.paineis { overflow-y: auto; }
 
 .ajustes + .ajustes { padding-top: 14px; border-top: 1px solid var(--borda); }
 .ajustes .atalho { display: grid; gap: 6px; }
@@ -255,3 +258,28 @@
 }
 
 .atalho button:hover { background: var(--item-quente); }
+
+/* --- conexões --------------------------------------------------------------- */
+
+.conexoes { display: flex; flex-direction: column; }
+.conexoes ul { display: grid; gap: 12px; min-height: 0; margin: 0; padding: 0; list-style: none; overflow-y: auto; }
+.conexoes li { position: relative; }
+.conexoes h2, .conexoes .testar { flex: none; }
+.conexoes .sinal { font-weight: 600; }
+.conexoes em { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.conexoes li p { margin: 1px 0 0 15px; }
+
+.linha .faltam {
+  margin-left: auto;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 5px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--borda-forte);
+  border-radius: 4px;
+  font: 600 12px var(--numero);
+  color: var(--texto);
+}
+
+.recolhida .faltam { display: none; }
