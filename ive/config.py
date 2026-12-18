@@ -74,6 +74,10 @@ VOZES = Path(os.getenv("IVE_VOZES", RAIZ / "vozes")).resolve()
 # devagar (ele estica a duracao de cada fonema). 1.0 = natural.
 PIPER_RITMO = float(os.getenv("IVE_PIPER_RITMO", "1.0"))
 
+# O VoiceStudio, se a pessoa tiver um aberto. Só endereço deste computador:
+# ver ive/voicestudio.py.
+VOICESTUDIO_URL = os.getenv("IVE_VOICESTUDIO_URL", "http://127.0.0.1:3900")
+
 # --- Excel ao vivo -----------------------------------------------------
 # Pausa entre uma célula e outra, em segundos. 0 = modo robô.
 # Quem decide é a PESSOA, por isso não é argumento da ferramenta: o
