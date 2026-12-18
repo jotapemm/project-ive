@@ -62,7 +62,7 @@ def test_segundo_turno_lembra_do_primeiro(roteiro):
     t = loop.Tarefa()
     t.turno("a")
     t.turno("b")
-    assert "'a'" in str(m.vistos[-1]) and "r1" in str(m.vistos[-1])
+    assert "'content': 'a" in str(m.vistos[-1]) and "r1" in str(m.vistos[-1])
 
 
 def test_cardapio_oferece_o_plano(roteiro):
@@ -265,3 +265,21 @@ def test_prompt_ensina_a_planejar_e_lembra_da_conversa():
     assert "[rascunho]" in config.PROMPT_SISTEMA and "[mundo]" in config.PROMPT_SISTEMA
     assert "Cada tarefa começa do zero" not in config.PROMPT_SISTEMA
     assert "Dentro de uma conversa você lembra" in config.PROMPT_SISTEMA
+
+
+def test_o_modelo_sabe_que_dia_e_hoje_e_ouve_uma_vez_so(roteiro, monkeypatch):
+    """Sem a data, "desse mês" virou agosto em dezembro."""
+    from datetime import date
+
+    from ive import loop
+    dia = [date(2026, 12, 18)]
+    monkeypatch.setattr(loop, "_hoje", lambda: dia[0])
+    motor = roteiro(texto("oi"), texto("oi"), texto("oi"))
+    t = loop.Tarefa()
+    t.turno("a")
+    assert "sexta-feira, 18 de dezembro de 2026" in str(motor.vistos[0])
+    t.turno("b")
+    assert str(motor.vistos[1]).count("Hoje é") == 1
+    dia[0] = date(2026, 12, 19)  # a janela ficou aberta de um dia para o outro
+    t.turno("c")
+    assert "sábado, 19 de dezembro de 2026" in str(motor.vistos[2])
