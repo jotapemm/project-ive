@@ -102,6 +102,12 @@ MEMORIA = Path(os.getenv("IVE_MEMORIA", RAIZ / "memoria")).resolve()
 # escolhe a rotina pelo nome. Fica fora do git: tem caminhos do servidor.
 ENVIOS = Path(os.getenv("IVE_ENVIOS", RAIZ / "empresa" / "envios.json")).resolve()
 
+# --- O aplicativo de Windows -------------------------------------------
+# O código que o app sorteia a cada abertura e mostra em todo pedido. Vazio
+# = sem app, e o servidor atende como sempre. Ver ive/cracha.py. NÃO se
+# escreve no .env: crachá fixo num arquivo é crachá que qualquer um lê.
+CRACHA = os.getenv("IVE_CRACHA", "")
+
 DADOS.mkdir(parents=True, exist_ok=True)
 LOGS.mkdir(parents=True, exist_ok=True)
 
