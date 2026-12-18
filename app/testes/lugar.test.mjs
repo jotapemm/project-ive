@@ -1,7 +1,7 @@
 /* Onde a ilha fica, e quando ela aparece. */
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { aVista, lugar, lugarEm, REPOUSO } from "../lugar.mjs";
+import { aVista, juntar, lugar, lugarEm, palco, REPOUSO } from "../lugar.mjs";
 
 const A = { id: 1, workArea: { x: 0, y: 0, width: 1920, height: 1040 } };
 const B = { id: 2, workArea: { x: 1920, y: -200, width: 1280, height: 984 } };
@@ -45,6 +45,38 @@ test("nunca sai da tela, em canto nenhum e tamanho nenhum", () => {
 
 test("monitor desligado: volta para o principal, e não para fora da tela", () => {
   assert.ok(dentro(pedir({ monitor: 2, fracao: 0.9, descida: 0.9 }, { monitores: [A] }), A));
+});
+
+const noPalco = (guardado, op = {}) =>
+  palco({ monitores: [A, B], principal: A, guardado, largura: 300, altura: REPOUSO, ...op });
+
+test("o palco não se mexe quando ela cresce ou encolhe: só o desenho muda dentro dele", () => {
+  for (const [cx, topo] of [[10, 10], [900, 6], [1900, 500], [960, 1030], [5, 900]]) {
+    const onde = lugarEm(A, cx, topo);
+    const janelas = [[48, 48], [161, 48], [620, 60], [480, 170]]
+      .map(([largura, altura]) => JSON.stringify(noPalco(onde, { largura, altura }).janela));
+    assert.equal(new Set(janelas).size, 1, janelas.join(" "));
+  }
+});
+
+test("o desenho cai no lugar certo da tela, e cabe inteiro no palco, que cabe no monitor", () => {
+  for (const monitor of [A, B])
+    for (const x of [-9999, 0, 2000, 9999]) for (const y of [-9999, 300, 9999])
+      for (const [largura, altura] of [[48, 48], [620, 60], [480, 170], [640, 400]]) {
+        const onde = lugarEm(monitor, x, y), { janela, desenho } = noPalco(onde, { largura, altura });
+        const certo = pedir(onde, { largura, altura });
+        assert.deepEqual([janela.x + desenho.x, janela.y + desenho.y], [certo.x, certo.y]);
+        assert.ok(desenho.x >= 0 && desenho.y >= 0);
+        assert.ok(desenho.x + desenho.width <= janela.width && desenho.y + desenho.height <= janela.height);
+        assert.ok(dentro(janela, monitor));
+      }
+});
+
+test("durante a animação vale a soma dos dois tamanhos", () => {
+  assert.deepEqual(juntar({ x: 10, y: 0, width: 50, height: 48 }, { x: 0, y: 0, width: 90, height: 160 }),
+    { x: 0, y: 0, width: 90, height: 160 });
+  assert.deepEqual(juntar({ x: 5, y: 100, width: 50, height: 48 }, { x: 20, y: 20, width: 90, height: 128 }),
+    { x: 5, y: 20, width: 105, height: 128 });
 });
 
 test("os números são inteiros: o Electron recusa meio pixel", () => {
