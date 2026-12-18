@@ -15,7 +15,11 @@ export default defineConfig({
   plugins: [react()],
   // Fonte pequena não vira "data:" dentro do CSS: o app de Windows só deixa
   // a tela carregar arquivo (ver SO_NOSSO, em app/principal.mjs).
-  build: { assetsInlineLimit: 0 },
+  build: {
+    assetsInlineLimit: 0,
+    // Duas páginas: a janela e a ilha do topo da tela.
+    rollupOptions: { input: ["index.html", "ilha.html"] },
+  },
   server: {
     port: 5173,
     proxy: {

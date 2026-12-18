@@ -248,10 +248,23 @@ export function assentou(v: Pose, vel: Partial<Pose>, meta: Pose): boolean {
 const INTERESSE = 4000;
 let alvo: { x: number; y: number; desde: number } | null = null;
 
+/** Enquanto a coisa se mexe (ms), o olhar precisa de todos os quadros da tela. */
+const SEGUINDO = 500;
+const acordar = new Set<() => void>();
+
 /** Um ponto da janela que chamou a atenção dela: o mouse, ou o texto escrito. */
 export function olharPara(x: number, y: number): void {
   alvo = { x, y, desde: performance.now() };
+  acordar.forEach((f) => f());
 }
+
+/** Avisa na hora que algo se mexeu: parada, ela só espia de vez em quando. */
+export function aoOlhar(f: () => void): () => void {
+  acordar.add(f);
+  return () => acordar.delete(f);
+}
+
+export const seguindo = (): boolean => !!alvo && performance.now() - alvo.desde < SEGUINDO;
 
 export function soltarOlhar(): void {
   alvo = null;

@@ -16,6 +16,11 @@ Três diferenças para o `uvicorn ive.servidor:app` do desenvolvimento:
 """
 
 import os
+
+# O numpy reserva uns 30 MB por thread de conta, numa para cada núcleo, e
+# ninguém aqui faz conta de matriz: são planilhas. Tem que vir antes dele.
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
+
 import socket
 import sys
 import threading

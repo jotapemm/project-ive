@@ -10,10 +10,10 @@ O desenho, em três peças:
 
     thread    o turno roda numa thread separada; quando precisa da pessoa,
               ela dorme esperando a resposta (ou o PARAR)
-    eventos   tudo o que acontece vira um evento numerado numa lista: a
-              trilha, o plano, a pergunta, a ferramenta em uso, a resposta.
-              A tela lê a lista
-              pelo número (ver /sessoes/{id}/eventos, que é SSE)
+    eventos   tudo o que acontece vira um evento numerado numa lista: o
+              pedido, a trilha, o plano, a pergunta, a ferramenta em uso, a
+              resposta. A tela lê a lista pelo número (ver
+              /sessoes/{id}/eventos, que é SSE)
     cadeado   uma Condition protege estado, eventos e a pergunta pendente.
               Quem espera (a thread, o SSE) dorme nela; quem muda acorda
               todo mundo com notify_all()
@@ -94,8 +94,8 @@ class Sessao:
             decidir_plano=self._decidir_plano,
             ao_vivo=lambda t: self._emitir({"tipo": "trilha", "texto": t}),
             ao_plano=lambda p: self._emitir({"tipo": "plano", "plano": p.para_dict()}),
-            ao_usar=lambda nome, fase: self._emitir(
-                {"tipo": "ferramenta", "nome": nome, "fase": fase}),
+            ao_usar=lambda nome, fase, passo: self._emitir(
+                {"tipo": "ferramenta", "nome": nome, "fase": fase, "passo": passo}),
             parar=self._parar,
             sessao=self.id,
         )
@@ -119,7 +119,8 @@ class Sessao:
             self._estado = novo
             self._emitir({"tipo": "estado", "estado": novo})
 
-    def eventos_desde(self, n: int, espera: float = 15.0) -> tuple[list[dict], bool]:
+    def eventos_desde(self, n: int, espera: float = 15.0,
+                      seguir: bool = False) -> tuple[list[dict], bool]:
         """
         Os eventos de número >= n. Se não houver nenhum, espera até `espera`
         segundos por um.
@@ -128,12 +129,17 @@ class Sessao:
         (pronta ou encerrada) e não há evento depois destes. As duas coisas
         são olhadas sob o MESMO cadeado — olhar uma, soltar, e olhar a outra
         deixaria escapar um evento que chegasse no meio.
+
+        `seguir` é de quem acompanha a conversa inteira, e não um turno só:
+        aí só o encerramento acaba. É como a ilha e a janela ficam iguais,
+        mesmo quando o pedido foi feito na outra.
         """
         prazo = time.monotonic() + espera
         with self._cond:
             while True:
                 novos = self._eventos[max(n, 0):]
-                parada = self._estado in ("pronta", "encerrada")
+                parada = self._estado == "encerrada" or (
+                    self._estado == "pronta" and not seguir)
                 if novos or parada:
                     return list(novos), parada
                 restante = prazo - time.monotonic()
@@ -152,6 +158,8 @@ class Sessao:
                     "A IVE ainda está trabalhando no pedido anterior. "
                     "Espere terminar ou aperte Parar."
                 )
+            # Como a pessoa escreveu: o que vai para o modelo ganha os anexos.
+            self._emitir({"tipo": "pedido", "texto": texto})
             if self._anexos:
                 lista = "\n".join(f"- {c}" for c in self._anexos)
                 texto = (f"Arquivos que anexei nesta mensagem (na pasta de dados):\n"
@@ -339,7 +347,7 @@ def abertas() -> list[dict]:
     with _trava:
         lista = list(_SESSOES.values())
     # Fora do cadeado: `estado` pega o cadeado da sessão.
-    return [{"id": s.id, "estado": s.estado} for s in lista]
+    return [{"id": s.id, "estado": s.estado, "eventos": len(s._eventos)} for s in lista]
 
 
 def encerrar(id: str) -> None:

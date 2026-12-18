@@ -8,6 +8,8 @@
 
 import { useState } from "react";
 import type * as api from "./api";
+import { AjustesDaIlha } from "./AjustesDaIlha";
+import { casca } from "./casca";
 import { amostra } from "./frases";
 import { Marca } from "./Marca";
 import { Traco } from "./Traco";
@@ -78,7 +80,10 @@ export function Barra({
 
       <footer>
         {ajustando && !recolhida && (
-          <Ajustes saude={saude} pref={vozPref} aoTrocar={aoTrocarVoz} aoFalar={aoFalar} />
+          <div className="paineis">
+            {casca && <AjustesDaIlha casca={casca} />}
+            <Ajustes saude={saude} pref={vozPref} aoTrocar={aoTrocarVoz} aoFalar={aoFalar} />
+          </div>
         )}
         <button
           className={`linha ${ajustando ? "aberta" : ""}`}
@@ -138,7 +143,6 @@ function Pessoa({ nome, aoTrocar }: { nome: string; aoTrocar: (n: string) => voi
   );
 }
 
-/** Por enquanto, só a voz. */
 function Ajustes({
   saude, pref, aoTrocar, aoFalar,
 }: {

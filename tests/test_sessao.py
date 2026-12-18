@@ -64,7 +64,8 @@ def test_turno_simples(roteiro):
     s = sessao.Sessao()
     s.mandar("oi")
     ev = _ate_terminar(s)
-    assert ev[0] == {"n": 0, "tipo": "estado", "estado": "rodando"}
+    assert ev[0] == {"n": 0, "tipo": "pedido", "texto": "oi"}
+    assert ev[1] == {"n": 1, "tipo": "estado", "estado": "rodando"}
     assert ev[-1]["tipo"] == "estado" and ev[-1]["estado"] == "pronta"
     resposta = next(e for e in ev if e["tipo"] == "resposta")
     assert resposta["resultado"]["resposta"] == "olá"
@@ -142,6 +143,40 @@ def test_ferramenta_que_falha_tambem_termina(roteiro):
     s = sessao.Sessao()
     s.mandar("lê")
     assert [e["fase"] for e in _ate_terminar(s) if e["tipo"] == "ferramenta"] == ["comecou", "terminou"]
+
+
+def test_ferramenta_diz_qual_passo_do_plano_esta_fazendo(roteiro, rascunho_falso):
+    roteiro(chamadas(("propor_plano", PLANO_F)), chamadas(ESCRITA_F2), texto("feito"))
+    s = sessao.Sessao()
+    s.mandar("marca")
+    s.responder(_esperar(s, "pergunta")["pergunta"]["id"], True, "automatico")
+    uso = [(e["fase"], e["passo"]) for e in _ate_terminar(s) if e["tipo"] == "ferramenta"]
+    assert uso == [("comecou", 1), ("terminou", 1)]
+
+
+def test_pedido_vai_como_a_pessoa_escreveu_sem_a_lista_de_anexos(roteiro, dados_tmp):
+    """A outra tela mostra o pedido, e não o texto montado para o modelo."""
+    roteiro(texto("ok"))
+    s = sessao.Sessao()
+    s.anexar("nota.txt", b"x")
+    s.mandar("lê isso")
+    assert _esperar(s, "pedido")["texto"] == "lê isso"
+    _ate_terminar(s)
+
+
+def test_quem_segue_continua_ouvindo_entre_um_turno_e_outro(roteiro):
+    roteiro(texto("r1"), texto("r2"))
+    s = sessao.Sessao()
+    s.mandar("um")
+    n = len(_ate_terminar(s))
+    novos, acabou = s.eventos_desde(n, espera=0.05, seguir=True)
+    assert novos == [] and not acabou  # parada, mas a conversa não acabou
+    s.mandar("dois")
+    novos, _ = s.eventos_desde(n, espera=2, seguir=True)
+    assert novos[0]["tipo"] == "pedido"
+    _ate_terminar(s, desde=n)
+    s.encerrar()
+    assert s.eventos_desde(10_000, espera=2, seguir=True) == ([], True)
 
 
 def test_plano_e_recusa_nao_contam_como_ferramenta(roteiro, rascunho_falso, mundo_falso):

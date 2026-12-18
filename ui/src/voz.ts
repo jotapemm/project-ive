@@ -25,7 +25,7 @@ export type Preferencias = {
   ritmo: number;
 };
 
-const CHAVE = "ive-voz";
+export const CHAVE = "ive-voz";
 
 export const PADRAO: Preferencias = { auto: false, voz: "", ritmo: 1.05 };
 

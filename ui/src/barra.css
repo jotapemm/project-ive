@@ -218,3 +218,21 @@
   }
   .barra:not(.recolhida) + .principal { margin-left: 64px; }
 }
+
+/* Janela baixa: os ajustes rolam, e o nome de quem usa continua à vista. */
+.paineis { max-height: calc(100vh - 216px); overflow-y: auto; }
+
+.ajustes + .ajustes { padding-top: 14px; border-top: 1px solid var(--borda); }
+.ajustes .atalho { display: grid; gap: 6px; }
+
+.atalho button {
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--borda-forte);
+  border-radius: var(--raio-p);
+  background: var(--painel);
+  font: 500 13px var(--numero);
+  text-align: left;
+}
+
+.atalho button:hover { background: var(--item-quente); }

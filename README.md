@@ -57,7 +57,7 @@ npm run atalho --prefix app     # cria o atalho "IVE" na área de trabalho
 ```
 
 Abra pelo atalho, ou com `npm start --prefix app`. Ele liga o Python sozinho.
-Fechar a janela deixa a IVE na bandeja; para encerrar, botão direito no ícone e
+Fechar a janela deixa a IVE na bandeja e na ilha; para encerrar, botão direito no ícone e
 **Sair**. Se algo der errado, o que o Python disse está em `logs/servidor.log`.
 Mudou algo em `ui/`? Rode o `build` de novo. Como a casca funciona está em
 [`app/principal.mjs`](app/principal.mjs).
@@ -425,8 +425,37 @@ ui/src/frases.ts      o que aparece escrito ao lado
 | Cochilando | dez minutos sem ninguém mexer |
 
 O processador é do modelo local, e por isso ela **para entre um movimento e
-outro**. Medido no i3, com a janela à vista: 8% de um núcleo parada, 10%
+outro**. Seguindo o mouse, usa todos os quadros que a tela der. Medido no i3, com a janela à vista: 8% de um núcleo parada, 10%
 pensando, zero cochilando ou na bandeja.
+
+### A ilha
+
+Uma faixa pequena no topo da tela, por cima dos outros programas, na **mesma
+conversa** da janela: o que se pede ou se responde numa aparece na outra.
+
+```
+app/ilha.mjs          a janela transparente, e quando ela aparece
+app/lugar.mjs         onde ela fica (só conta)
+app/ponte.cjs         o que as telas podem pedir à casca: window.ive
+ui/src/Faixa.tsx      o que ela mostra
+ui/src/sessao.ts      a sessão com o servidor, igual nas duas telas
+ui/src/conversa.ts    os eventos viram a conversa (só conta)
+ive/janela.py         tela cheia e foco, que só o Windows sabe
+```
+
+- **Ctrl + Alt + I** e fala. Dois segundos de silêncio, ou o atalho de novo, e
+  ela entende; Esc cancela. Dá para trocar em Ajustes.
+- **Não rouba o teclado.** Só recebe o cursor quando a pessoa clica para
+  escrever, e depois o devolve ao programa de antes.
+- **Só aprova nela o que cabe nela:** até três passos, sem pendência. O resto
+  abre a janela. Os botões nascem desligados por um instante, porque a pergunta
+  aparece de repente onde alguém pode estar clicando.
+- Arrasta para os lados e para outro monitor; some com programa em tela cheia,
+  menos quando ela espera por você. Para esconder: botão direito, ou Ajustes.
+
+**Peso, medido num i3:** com a ilha e a janela, 400 MB de memória reservada
+(eram 620 sem a ilha). O que mais pesava era o `numpy` guardando espaço para oito
+contas ao mesmo tempo (`ive/app.py`). Só a ilha, quieta, usa 11% de um núcleo.
 
 ### A marca
 

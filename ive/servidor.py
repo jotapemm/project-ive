@@ -28,14 +28,14 @@ import os
 import tempfile
 from contextlib import asynccontextmanager
 from pathlib import PureWindowsPath
-from typing import Any, Iterator, Optional
+from typing import Any, Iterator, Literal, Optional
 
 from fastapi import FastAPI, File, Header, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel
 
-from . import aprovacao, config, fala, logdb, motores, registry, sessao, voz
+from . import aprovacao, config, fala, janela, logdb, motores, registry, sessao, voz
 from .cracha import Cracha
 from .loop import rodar
 from .motores import ErroDeMotor, local
@@ -207,6 +207,18 @@ def listar_sessoes() -> list[dict]:
     return sessao.abertas()
 
 
+@app.get("/tela-cheia")
+def tela_cheia() -> dict:
+    """Alguém apresentando ou vendo um vídeo? A ilha sai da frente."""
+    return {"cheia": janela.tela_cheia()}
+
+
+@app.post("/foco/{vez}")
+def foco(vez: Literal["guardar", "devolver"]) -> dict:
+    """A ilha vai receber o teclado, ou acabou de usar: ver ive/janela.py."""
+    return {"feito": janela.guardar_foco() if vez == "guardar" else janela.devolver_foco()}
+
+
 @app.post("/sessoes/{sid}/mensagens", status_code=202)
 def mandar_mensagem(sid: str, m: Mensagem) -> Response:
     """Começa um turno e volta NA HORA. O resultado chega pelo /eventos."""
@@ -220,7 +232,7 @@ def mandar_mensagem(sid: str, m: Mensagem) -> Response:
     return Response(status_code=202)
 
 
-def _fluxo(s: sessao.Sessao, desde: int) -> Iterator[str]:
+def _fluxo(s: sessao.Sessao, desde: int, seguir: bool = False) -> Iterator[str]:
     """
     O SSE em si: texto puro, um evento por bloco, separados por linha vazia.
 
@@ -232,7 +244,7 @@ def _fluxo(s: sessao.Sessao, desde: int) -> Iterator[str]:
     """
     n = desde
     while True:
-        eventos, terminou = s.eventos_desde(n, espera=15.0)
+        eventos, terminou = s.eventos_desde(n, espera=15.0, seguir=seguir)
         if not eventos and not terminou:
             # 15 s calado: uma linha de comentário (começa com ':') só pra
             # proxy nenhum achar que a conexão morreu e derrubar.
@@ -246,7 +258,7 @@ def _fluxo(s: sessao.Sessao, desde: int) -> Iterator[str]:
 
 
 @app.get("/sessoes/{sid}/eventos")
-def eventos(sid: str, desde: int = 0,
+def eventos(sid: str, desde: int = 0, seguir: bool = False,
             last_event_id: Optional[str] = Header(default=None)) -> StreamingResponse:
     s = _sessao(sid)
     # O cabeçalho ganha do ?desde: é a memória do próprio navegador do que
@@ -257,7 +269,7 @@ def eventos(sid: str, desde: int = 0,
         except ValueError:
             raise HTTPException(400, "Last-Event-ID precisa ser um número.")
     return StreamingResponse(
-        _fluxo(s, desde),
+        _fluxo(s, desde, seguir),
         media_type="text/event-stream",
         # no-store: nada de cache guardar a conversa. X-Accel-Buffering:
         # avisa proxy (nginx) para não segurar as linhas e mandar em lote.

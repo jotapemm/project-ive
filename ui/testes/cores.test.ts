@@ -1,9 +1,9 @@
-/* As cores da iPEX, lidas do próprio estilo.css. */
+/* As cores da iPEX, lidas do próprio base.css. */
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const css = readFileSync(new URL("../src/estilo.css", import.meta.url), "utf8");
+const css = readFileSync(new URL("../src/base.css", import.meta.url), "utf8");
 const cor = (nome: string) => {
   const achou = css.match(new RegExp(`--${nome}:\\s*(#[0-9a-f]{6})\\b`, "i"));
   assert.ok(achou, `falta --${nome}`);

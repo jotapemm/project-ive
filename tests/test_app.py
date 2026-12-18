@@ -16,7 +16,7 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from ive import config
+from ive import config, janela, sessao
 from ive.servidor import app
 
 CABECALHO = "X-IVE-Cracha"
@@ -64,7 +64,7 @@ def test_cracha_certo_atende(cliente, monkeypatch):
 def test_lista_as_sessoes_abertas(cliente, roteiro):
     roteiro()
     sid = cliente.post("/sessoes", json={}).json()["id"]
-    assert {"id": sid, "estado": "pronta"} in cliente.get("/sessoes").json()
+    assert {"id": sid, "estado": "pronta", "eventos": 0} in cliente.get("/sessoes").json()
     cliente.delete(f"/sessoes/{sid}")
     assert sid not in [s["id"] for s in cliente.get("/sessoes").json()]
 
@@ -102,3 +102,67 @@ def test_processo_avisa_a_porta_e_morre_com_o_pai(tmp_path):
         salva_vidas.cancel()
         p.kill()
         p.stdout.close()
+
+
+# --- a ilha ----------------------------------------------------------------
+
+def test_fluxo_que_segue_so_termina_com_a_conversa(cliente, roteiro):
+    from conftest import texto
+    roteiro(texto("olá"))
+    sid = cliente.post("/sessoes", json={}).json()["id"]
+    s = sessao.obter(sid)
+    s.mandar("oi")
+    s._thread.join(5)
+    # Encerra por fora enquanto o fluxo está aberto: é isso que o fecha.
+    threading.Timer(0.3, s.encerrar).start()
+    with cliente.stream("GET", f"/sessoes/{sid}/eventos?desde=0&seguir=1") as r:
+        linhas = [x for x in r.iter_lines() if x.startswith("data:")]
+    assert '"pronta"' in linhas[-2] and '"encerrada"' in linhas[-1]
+
+
+def test_sessoes_dizem_quantos_eventos_ja_houve(cliente, roteiro):
+    """Quem chega depois precisa saber o que é passado, para não comemorar de novo."""
+    from conftest import texto
+    roteiro(texto("olá"))
+    sid = cliente.post("/sessoes", json={}).json()["id"]
+    s = sessao.obter(sid)
+    s.mandar("oi")
+    s._thread.join(5)
+    aberta = next(x for x in cliente.get("/sessoes").json() if x["id"] == sid)
+    assert aberta["eventos"] == 4  # pedido, rodando, resposta, pronta
+
+
+@pytest.mark.parametrize("estado,cheia", [(2, True), (3, True), (4, True), (5, False), (1, False)])
+def test_tela_cheia_segue_o_que_o_windows_diz(cliente, monkeypatch, estado, cheia):
+    class Shell:
+        @staticmethod
+        def SHQueryUserNotificationState(p):
+            p._obj.value = estado
+            return 0
+    monkeypatch.setattr(janela.ctypes, "windll", type("W", (), {"shell32": Shell})(), raising=False)
+    monkeypatch.setattr(janela.sys, "platform", "win32")
+    assert cliente.get("/tela-cheia").json() == {"cheia": cheia}
+
+
+def test_devolver_o_foco_sem_ter_guardado_nao_faz_nada(cliente, monkeypatch):
+    monkeypatch.setattr(janela, "_antes", 0)
+    assert cliente.post("/foco/devolver").json() == {"feito": False}
+    assert cliente.post("/foco/qualquer").status_code == 422
+
+
+def test_o_foco_guardado_vale_uma_vez_so(monkeypatch):
+    """Devolver de novo, minutos depois, arrancaria a pessoa de onde ela está."""
+    idas = []
+
+    class U:
+        GetForegroundWindow = staticmethod(lambda: 77)
+        IsWindow = staticmethod(lambda h: True)
+        IsIconic = staticmethod(lambda h: False)
+        PeekMessageW = staticmethod(lambda *a: 0)
+        GetWindowThreadProcessId = staticmethod(lambda h, p: 0)
+        SetForegroundWindow = staticmethod(lambda h: idas.append(h) or True)
+    monkeypatch.setattr(janela, "_user32", lambda: U)
+    monkeypatch.setattr(janela.sys, "platform", "win32")
+    assert janela.guardar_foco()
+    assert janela.devolver_foco() and not janela.devolver_foco()
+    assert idas == [77]

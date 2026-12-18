@@ -230,7 +230,10 @@ export type ResultadoTurno = Omit<Resultado, "trilha">;
 export type Evento = { n: number } & (
   | { tipo: "estado"; estado: EstadoSessao }
   | { tipo: "trilha"; texto: string }
-  | { tipo: "ferramenta"; nome: string; fase: "comecou" | "terminou" }
+  /** O que a pessoa pediu, em qualquer uma das telas. */
+  | { tipo: "pedido"; texto: string }
+  /** `passo` = o número dele no plano aprovado, se for um deles. */
+  | { tipo: "ferramenta"; nome: string; fase: "comecou" | "terminou"; passo: number | null }
   | { tipo: "plano"; plano: Plano }
   | { tipo: "pergunta"; pergunta: Pergunta }
   | { tipo: "pergunta_respondida"; id: number; aprovado: boolean }
@@ -247,6 +250,10 @@ export const criarSessao = (modelo?: Modelo | null) =>
       permitir: ESCRITAS_LIBERADAS,
     }),
   });
+
+/** As conversas vivas no servidor. `eventos` = quantos cada uma já teve. */
+export const sessoesAbertas = () =>
+  pedir<{ id: string; estado: EstadoSessao; eventos: number }[]>("/sessoes");
 
 /** Volta na hora (202). O que a IVE faz chega pelo ouvirSessao. */
 export const mandarMensagem = (id: string, texto: string) =>
@@ -318,9 +325,10 @@ export const encerrarSessao = (id: string) =>
  * cair, ELE reconecta sozinho e manda o cabeçalho Last-Event-ID com o
  * último número que viu — o servidor continua dali, sem repetir nada.
  *
- * Fecha sozinho quando o turno acaba (estado pronta ou encerrada): o
- * servidor também fecha, e sem o close() o navegador entenderia como
- * queda e reconectaria pra sempre. Devolve a função que fecha antes.
+ * Acompanha a conversa INTEIRA (`seguir=1`), e não um turno só: o próximo
+ * pedido pode vir da outra tela. Só fecha quando a conversa é encerrada;
+ * sem o close() o navegador entenderia como queda e reconectaria pra
+ * sempre. Devolve a função que fecha antes.
  */
 export function ouvirSessao(
   id: string,
@@ -328,13 +336,11 @@ export function ouvirSessao(
   aoEvento: (e: Evento) => void,
   aoFalhar?: () => void,
 ): () => void {
-  const fonte = new EventSource(`${BASE}/sessoes/${id}/eventos?desde=${desde}`);
+  const fonte = new EventSource(`${BASE}/sessoes/${id}/eventos?desde=${desde}&seguir=1`);
   fonte.onmessage = (m) => {
     const e = JSON.parse(m.data) as Evento;
     aoEvento(e);
-    if (e.tipo === "estado" && (e.estado === "pronta" || e.estado === "encerrada")) {
-      fonte.close();
-    }
+    if (e.tipo === "estado" && e.estado === "encerrada") fonte.close();
   };
   fonte.onerror = () => {
     // CLOSED = o navegador desistiu (ex.: 404, servidor reiniciou e a

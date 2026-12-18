@@ -66,8 +66,8 @@ class Tarefa:
     ao_vivo:        callback de progresso (print, fila de eventos...).
     ao_plano:       recebe o plano assim que ele chega, antes da decisão —
                     é como a tela mostra o plano pra pessoa ler.
-    ao_usar:        (nome, "comecou"|"terminou") em volta de cada ferramenta
-                    que roda de verdade. Recusada e propor_plano não contam.
+    ao_usar:        (nome, "comecou"|"terminou", número do passo ou None) em
+                    volta de cada ferramenta que roda de verdade. Recusada e propor_plano não contam.
     parar:          o botão PARAR. Conferido antes de cada ida ao modelo e
                     antes de cada ferramenta.
     sessao:         id da sessão, pra juntar os turnos no log.
@@ -81,7 +81,7 @@ class Tarefa:
                  decidir_plano: Optional[aprovacao.PortaoDePlano] = None,
                  ao_vivo: Optional[Callable[[str], None]] = None,
                  ao_plano: Optional[Callable[[plano.Plano], None]] = None,
-                 ao_usar: Optional[Callable[[str, str], None]] = None,
+                 ao_usar: Optional[Callable[[str, str, Optional[int]], None]] = None,
                  parar: Optional[threading.Event] = None,
                  sessao: Optional[str] = None,
                  modelo: Optional[str] = None) -> None:
@@ -91,7 +91,7 @@ class Tarefa:
         self._autorizar = portao or aprovacao.negar_tudo
         self._decidir_plano = decidir_plano or aprovacao.recusar_plano
         self._ao_plano = ao_plano or (lambda _: None)
-        self._ao_usar = ao_usar or (lambda _nome, _fase: None)
+        self._ao_usar = ao_usar or (lambda _nome, _fase, _passo: None)
         self._parar = parar or threading.Event()
 
         # Escolhido aqui, e não no turno: motor mal configurado aparece
@@ -288,9 +288,10 @@ class Tarefa:
                 self._aviso(f"    ⛔ recusado: {negacao}")
                 saida, erro = {"erro": negacao}, negacao
             else:
-                self._ao_usar(chamada.nome, "comecou")
+                passo = plano.passo_de(self.plano, chamada.nome, chamada.entrada)
+                self._ao_usar(chamada.nome, "comecou", passo)
                 saida, erro = self._executar(chamada)
-                self._ao_usar(chamada.nome, "terminou")
+                self._ao_usar(chamada.nome, "terminou", passo)
                 if erro:
                     self._aviso(f"    ✗ {erro}")
 

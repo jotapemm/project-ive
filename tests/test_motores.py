@@ -7,6 +7,7 @@ nem o Ollama. Testam a costura, que é onde os erros de verdade moram.
 
 from types import SimpleNamespace
 
+import httpx
 import pytest
 
 from ive import motores, registry
@@ -199,3 +200,29 @@ def test_motor_local_anota_pedido_como_mensagem_nova():
     historico = [{"role": "system", "content": "x"}, {"role": "user", "content": "a"}]
     motor.anotar_pedido(historico, "b")
     assert historico[-1] == {"role": "user", "content": "b"} and len(historico) == 3
+
+
+# --- quando o Ollama falha ------------------------------------------------
+# A frase vai parar numa linha só, na ilha. Nada de endereço nem de inglês.
+
+@pytest.mark.parametrize("resposta,diz", [
+    (httpx.ConnectError("[WinError 10061] recusou"), "desligado. Abra o Ollama"),
+    (httpx.ReadTimeout("timed out"), "demorou demais"),
+    (httpx.Response(500, json={"error": "model requires more system memory"}),
+     "não conseguiu responder: model requires more system memory"),
+    (httpx.Response(500, text="<html>"), "não conseguiu responder: erro 500"),
+])
+def test_falha_do_ollama_vira_frase_de_gente(ollama, monkeypatch, resposta, diz):
+    from ive.motores.base import ErroDeMotor
+    from ive.motores.local import MotorLocal
+
+    def responder(pedido):
+        if isinstance(resposta, Exception):
+            raise resposta
+        return resposta
+    m = MotorLocal()
+    m._http = httpx.Client(transport=httpx.MockTransport(responder))
+    with pytest.raises(ErroDeMotor) as e:
+        m.conversar(m.abrir("oi"), [])
+    assert diz in str(e.value)
+    assert "http" not in str(e.value)
