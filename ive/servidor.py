@@ -77,6 +77,8 @@ class Pedido(BaseModel):
     # vazia (o padrão) significa execução somente leitura. Escrita com
     # plano precisa de alguém lendo o plano: isso é a sessão (/sessoes).
     permitir: list[str] = []
+    # Força o modo conversa (sem ferramentas). False = o porteiro decide.
+    conversa: bool = False
 
 
 @app.get("/saude")
@@ -145,7 +147,8 @@ def executar(p: Pedido) -> dict:
     try:
         resultado = rodar(p.texto, usuario=p.usuario,
                           ao_vivo=trilha.append, motor=p.motor, modelo=p.modelo,
-                          portao=aprovacao.permitir_apenas(p.permitir))
+                          portao=aprovacao.permitir_apenas(p.permitir),
+                          conversa=p.conversa)
     except ErroDeMotor as e:
         # Motor indisponível: sem chave, ou Ollama fora do ar.
         raise HTTPException(503, str(e))
@@ -169,6 +172,9 @@ class NovaSessao(BaseModel):
 
 class Mensagem(BaseModel):
     texto: str
+    # O botão "Só conversa": sem ferramentas neste turno. False = o
+    # porteiro decide (ver ive/conversa.py).
+    conversa: bool = False
 
 
 class RespostaDaPessoa(BaseModel):
@@ -205,7 +211,7 @@ def mandar_mensagem(sid: str, m: Mensagem) -> Response:
     if not m.texto.strip():
         raise HTTPException(400, "Mensagem vazia.")
     try:
-        s.mandar(m.texto)
+        s.mandar(m.texto, conversa=m.conversa)
     except sessao.SessaoOcupada as e:
         raise HTTPException(409, str(e))
     return Response(status_code=202)

@@ -106,7 +106,13 @@ class MotorLocal:
             for f in ferramentas
         ]
 
-    def conversar(self, historico: list, ferramentas: list[dict]) -> Resposta:
+    def conversar(self, historico: list, ferramentas: list[dict],
+                  so_texto: bool = False) -> Resposta:
+        # Modo conversa: cardápio vazio. Aqui não há cache a preservar, e
+        # tirar as ~2500 fichas do cardápio é a maior economia de tempo que
+        # existe num modelo rodando na CPU.
+        if so_texto:
+            ferramentas = []
         try:
             bruta = self._http.post(
                 f"{self._url}/api/chat",

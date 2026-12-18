@@ -31,7 +31,7 @@ from dataclasses import asdict, dataclass
 from pathlib import PureWindowsPath
 from typing import Iterable, Optional
 
-from . import config, loop, plano, receitas
+from . import config, conversa as modo_conversa, loop, plano, receitas
 from .aprovacao import Decisao, DecisaoPlano, Pedido
 from .motores import ErroDeMotor
 from .seguranca import EXTENSOES_PERMITIDAS
@@ -140,7 +140,8 @@ class Sessao:
 
     # --- a pessoa fala ---------------------------------------------------
 
-    def mandar(self, texto: str) -> None:
+    def mandar(self, texto: str, conversa: bool = False) -> None:
+        """conversa=True: o botão "Só conversa" está ligado. Senão, o porteiro decide."""
         with self._cond:
             if self._estado == "encerrada":
                 raise SessaoOcupada("A sessão foi encerrada. Abra outra.")
@@ -149,11 +150,7 @@ class Sessao:
                     "A IVE ainda está trabalhando no pedido anterior. "
                     "Espere terminar ou aperte Parar."
                 )
-            if self._anexos:
-                lista = "\n".join(f"- {c}" for c in self._anexos)
-                texto = (f"Arquivos que anexei nesta mensagem (na pasta de dados):\n"
-                         f"{lista}\n\n{texto}")
-                self._anexos = []
+            anexos, self._anexos = self._anexos, []
             # A pessoa falou de novo: os dois freios se soltam aqui, e só
             # aqui. Quem é freado nunca solta o próprio freio.
             self._parar.clear()
@@ -163,13 +160,38 @@ class Sessao:
             # que fecharia a conexão na hora.
             self._mudar_estado("rodando")
 
-        self._thread = threading.Thread(target=self._rodar, args=(texto,),
+        self._thread = threading.Thread(target=self._rodar,
+                                        args=(texto, anexos, conversa),
                                         name=f"sessao-{self.id}", daemon=True)
         self._thread.start()
 
-    def _rodar(self, texto: str) -> None:
+    @staticmethod
+    def _montar(texto: str, anexos: list[str], forcado: bool) -> tuple[str, bool]:
+        """
+        (o pedido como vai pro modelo, é conversa?). Roda na thread da
+        tarefa: ler PDF e acordar o porteiro levam tempo, e o cadeado da
+        sessão não pode ficar preso nisso.
+        """
+        conversa = modo_conversa.decidir(texto, forcado)
+        if conversa and anexos:
+            # Sem ferramenta a IVE não abre arquivo: o texto vai junto.
+            lido = modo_conversa.com_anexos(texto, anexos)
+            if lido is not None:
+                return lido, True
+            # Planilha não dá pra ler assim. Se foi o porteiro que achou
+            # que era conversa, vira tarefa: sem as mãos a IVE não veria o
+            # arquivo. Se foi a PESSOA que pediu conversa, vale a escolha dela.
+            conversa = forcado
+        if anexos:
+            lista = "\n".join(f"- {c}" for c in anexos)
+            texto = (f"Arquivos que anexei nesta mensagem (na pasta de dados):\n"
+                     f"{lista}\n\n{texto}")
+        return texto, conversa
+
+    def _rodar(self, texto: str, anexos: list[str], forcado: bool) -> None:
         try:
-            resultado = self._tarefa.turno(texto)
+            pedido, conversa = self._montar(texto, anexos, forcado)
+            resultado = self._tarefa.turno(pedido, conversa=conversa)
             self._emitir({"tipo": "resposta", "resultado": resultado})
         except ErroDeMotor as e:
             self._emitir({"tipo": "erro", "texto": str(e)})

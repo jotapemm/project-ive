@@ -74,7 +74,8 @@ class MotorNuvem:
             ultima["content"] = [{"type": "text", "text": ultima["content"]}]
         ultima["content"].append({"type": "text", "text": texto})
 
-    def conversar(self, historico: list, ferramentas: list[dict]) -> Resposta:
+    def conversar(self, historico: list, ferramentas: list[dict],
+                  so_texto: bool = False) -> Resposta:
         # O motor TRADUZ: nada de exceção da biblioteca da Anthropic sai
         # daqui. Quem chama só conhece ErroDeMotor — é o que permite o
         # loop e o servidor não saberem que a Anthropic existe.
@@ -84,6 +85,11 @@ class MotorNuvem:
                 max_tokens=config.MAX_TOKENS,
                 system=self._sistema,
                 tools=ferramentas,
+                # Modo conversa: o cardápio continua indo — mudar a lista de
+                # ferramentas jogaria o cache fora —, mas travado. Com
+                # "none" a API não deixa o modelo pedir nenhuma. Trocar o
+                # tool_choice mantém o cache do cardápio e do prompt.
+                tool_choice={"type": "none" if so_texto else "auto"},
                 messages=historico,
             )
         except AuthenticationError:
