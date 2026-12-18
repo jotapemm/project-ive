@@ -32,8 +32,8 @@ from pathlib import Path
 import openpyxl
 import pdfplumber
 
+from . import andamento, config
 from . import boleto as _boleto
-from . import config
 from .texto import MESES, ler_mes, simples
 
 COLUNAS = ("cliente", "documento", "valor", "vencimento", "email")
@@ -42,6 +42,10 @@ _EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 # O que impede o envio vem antes do que só pede um olhar.
 _ORDEM = ("pix", "sem_boleto", "boleto_repetido", "boleto_ilegivel",
           "valor_diferente", "vencimento_diferente", "sem_email", "pronto")
+
+
+def hoje() -> date:
+    return date.today()
 
 
 # --- configuração --------------------------------------------------------
@@ -53,6 +57,23 @@ def rotinas() -> dict:
             f"Nenhuma rotina de envio configurada. Copie empresa/envios.exemplo.json "
             f"para {caminho.name} (em {caminho.parent}) e preencha.")
     return json.loads(caminho.read_text(encoding="utf-8")).get("rotinas", {})
+
+
+def cardapio() -> list[dict]:
+    """
+    As rotinas para a barra da tela, com o pedido do mês já escrito. Clicar
+    põe o texto na caixa; quem manda é a pessoa.
+
+    Arquivo que falta ou está torto dá lista vazia: quem explica o que houve é
+    a própria rotina, quando alguém a pede.
+    """
+    try:
+        todas = rotinas().items()
+    except (ValueError, OSError, AttributeError):
+        return []
+    mes = MESES[hoje().month - 1]
+    return [{"nome": nome, "titulo": r.get("titulo") or nome.capitalize(),
+             "pedido": f"Prepara os envios de {nome} de {mes}"} for nome, r in todas]
 
 
 def _rotina(nome: str) -> dict:
@@ -172,17 +193,22 @@ def _boletos(r: dict, ano: str, mes: str) -> list[dict]:
     achar = re.compile(rf"^\s*{partes}(?!\d)", re.IGNORECASE)
     raiz = Path(r["pasta_boletos"])
     referencia = date(int(ano), int(mes), 15)
+    # Primeiro a lista, depois a leitura: abrir os PDFs é o que demora, e só
+    # sabendo quantos são dá para dizer "9 de 13".
+    caminhos = [Path(pasta) / nome for pasta, _, arquivos in os.walk(raiz)
+                for nome in arquivos
+                if nome.lower().endswith(".pdf") and achar.search(nome)]
     achados = []
-    for pasta, _, arquivos in os.walk(raiz):
-        for nome in arquivos:
-            if nome.lower().endswith(".pdf") and achar.search(nome):
-                caminho = Path(pasta) / nome
-                texto = _texto_pdf(caminho)
-                achados.append({
-                    "arquivo": str(caminho.relative_to(raiz)),
-                    "lido": _boleto.ler(texto, referencia),
-                    "documentos": _boleto.documentos(texto),
-                })
+    for i, caminho in enumerate(caminhos):
+        andamento.contar(i, len(caminhos), "boletos conferidos")
+        texto = _texto_pdf(caminho)
+        achados.append({
+            "arquivo": str(caminho.relative_to(raiz)),
+            "lido": _boleto.ler(texto, referencia),
+            "documentos": _boleto.documentos(texto),
+        })
+    if caminhos:
+        andamento.contar(len(caminhos), len(caminhos), "boletos conferidos")
     return achados
 
 
@@ -214,7 +240,7 @@ def preparar(nome: str, competencia: str) -> dict:
     """A tabela do mês: uma linha por cliente da planilha, e os boletos que sobraram."""
     r = _rotina(nome)
     ano, mes = ler_mes(competencia)
-    ano = ano or str(date.today().year)
+    ano = ano or str(hoje().year)
     clientes = _clientes(r, ano, mes)
     boletos = _boletos(r, ano, mes)
 
