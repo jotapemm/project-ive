@@ -201,7 +201,7 @@ export class Ilha {
     if (LADOS.some((k) => janela[k] !== velho[k])) j.setBounds(janela);
     this.#desenho = desenho;
     this.#recortar(antes && animando ? juntar(antes, desenho) : desenho);
-    // Perto da borda a janela não anda mais, e quem anda é o desenho nela.
+    // Aberta e perto da borda, ela encosta, e o desenho anda dentro da janela.
     if (!animando && (antes?.x !== desenho.x || antes?.y !== desenho.y))
       this.mandar("lugar", { x: desenho.x, y: desenho.y });
 
