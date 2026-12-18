@@ -305,7 +305,8 @@ function ouvirTelas() {
   // Só as nossas telas falam por aqui, e elas só carregam o que é nosso.
   const nossa = (e) => navegacao(e.senderFrame?.url ?? "") === "fica";
   const em = (canal, fazer) => ipcMain.on(canal, (e, ...args) => nossa(e) && fazer(...args));
-  em("ilha:tamanho", (l, a) => ilha.tamanho(l, a));
+  ipcMain.handle("ilha:tamanho", (e, l, a) => (nossa(e) ? ilha.tamanho(l, a) : null));
+  em("ilha:assentar", () => ilha.assentar());
   em("ilha:focar", (sim) => ilha.focar(sim));
   em("ilha:arrastar", () => ilha.arrastar());
   em("ilha:soltar", () => ilha.soltar());
