@@ -16,8 +16,13 @@ export type Ajustes = {
 
 export type Casca = {
   ilha: {
-    /** O tamanho do que está desenhado. Zero por zero esconde. */
-    tamanho(largura: number, altura: number): void;
+    /**
+     * Vai passar a este tamanho. Devolve onde o desenho cai dentro da janela;
+     * null = não está à vista. Zero por zero esconde.
+     */
+    tamanho(largura: number, altura: number): Promise<{ x: number; y: number } | null>;
+    /** A animação acabou: o que sobrou em volta pode ser recortado. */
+    assentar(): void;
     /** Receber o teclado, ou devolver a quem estava com ele. */
     focar(sim: boolean): void;
     /** Segue o mouse pela tela, até soltar. */
@@ -37,6 +42,7 @@ export type Casca = {
   ao(nome: "atalho" | "cancelar", fazer: () => void): () => void;
   ao(nome: "foco", fazer: (janelaEmFoco: boolean) => void): () => void;
   ao(nome: "ajustes", fazer: (a: Ajustes) => void): () => void;
+  ao(nome: "lugar", fazer: (onde: { x: number; y: number }) => void): () => void;
 };
 
 export const casca: Casca | undefined = (globalThis as { ive?: Casca }).ive;

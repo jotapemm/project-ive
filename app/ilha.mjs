@@ -6,22 +6,26 @@
  * que a tela chama quando a pessoa clica para escrever, e ele devolve o teclado
  * ao programa de antes (ive/janela.py).
  *
- * A janela tem exatamente o tamanho do que está desenhado, sem sobra nem para
- * sombra: o pedaço transparente de uma janela no Windows também segura o
- * clique, e uma beirada invisível em cima do Excel seria pior que uma visível.
+ * A janela é maior que a ilha e fica parada, para ela crescer e encolher com
+ * animação sem tremer. Mas o pedaço transparente de uma janela no Windows
+ * também segura o clique, e uma faixa invisível em cima do Excel seria pior que
+ * uma visível: por isso o setShape recorta a janela no contorno do desenho.
  */
 
 import { BrowserWindow, screen } from "electron";
-import { aVista, lugar, lugarEm, REPOUSO } from "./lugar.mjs";
+import { aVista, juntar, lugarEm, palco, REPOUSO } from "./lugar.mjs";
 
 const PASSO = 16; // ms entre uma posição e outra, arrastando
 const VAZIO = "#00000000";
+const LADOS = ["x", "y", "width", "height"];
 
 export class Ilha {
   #op;
   #janela = null;
   #largura = 0;
   #altura = 0;
+  #desenho = null; // onde ela está dentro da janela
+  #recorte = null; // o pedaço da janela que existe para o mouse
   #arraste = null;
   #estado = { pronta: false, cheia: false, vez: false, ouvindo: false, focada: false };
 
@@ -83,6 +87,7 @@ export class Ilha {
     this.#janela?.destroy();
     this.#janela = null;
     this.#largura = 0;
+    this.#desenho = this.#recorte = null;
   }
 
   /** O servidor caiu: some até ele voltar. */
@@ -94,11 +99,22 @@ export class Ilha {
     this.conteudo?.send(canal, ...args);
   }
 
+  /**
+   * A tela vai passar a este tamanho. Devolve onde ela cai dentro da janela,
+   * para a animação saber aonde ir. Até o assentar(), o recorte tem o tamanho
+   * velho e o novo juntos.
+   */
   tamanho(largura, altura) {
-    if (!(largura >= 0 && largura < 2000 && altura >= 0 && altura < 1200)) return;
+    if (!(largura >= 0 && largura < 2000 && altura >= 0 && altura < 1200)) return null;
     this.#largura = largura;
     this.#altura = altura;
-    this.#arrumar();
+    this.#arrumar({ animando: true });
+    return this.#desenho && { x: this.#desenho.x, y: this.#desenho.y };
+  }
+
+  /** A animação acabou: sobra só o que ficou à vista. */
+  assentar() {
+    if (this.#desenho) this.#recortar(this.#desenho);
   }
 
   vez(sim) {
@@ -137,7 +153,9 @@ export class Ilha {
   /** Segue o mouse pela tela toda. Passou para outro monitor, ela vai junto. */
   arrastar() {
     if (!this.#janela || this.#arraste) return;
-    const { x, y, width, height } = this.#janela.getBounds();
+    if (!this.#desenho) return;
+    const palcoAgora = this.#janela.getBounds(), { width, height } = this.#desenho;
+    const x = palcoAgora.x + this.#desenho.x, y = palcoAgora.y + this.#desenho.y;
     const pega = screen.getCursorScreenPoint();
     const dx = pega.x - (x + width / 2);
     // A distância até o topo dela EM REPOUSO, que é o que se guarda: embaixo
@@ -164,21 +182,32 @@ export class Ilha {
     this.#arrumar();
   }
 
-  #arrumar() {
+  #recortar(r) {
+    if (this.#recorte && LADOS.every((k) => r[k] === this.#recorte[k])) return;
+    this.#recorte = r;
+    this.#janela?.setShape([r]);
+  }
+
+  #arrumar({ animando = false } = {}) {
     const j = this.#janela;
-    if (!j) return;
+    if (!j || !this.#largura) return j?.hide();
     const { pronta, cheia, vez, ouvindo, focada } = this.#estado;
     const { ilha: ligada, lugar: guardado } = this.#op.ajustes.valores;
-    if (!aVista({ ligada, pronta, largura: this.#largura, cheia, vez, emUso: ouvindo || focada })) {
-      if (j.isVisible()) j.hide();
-      return;
-    }
-    const novo = lugar({
+    const { janela, desenho } = palco({
       monitores: screen.getAllDisplays(), principal: screen.getPrimaryDisplay(),
       guardado, largura: this.#largura, altura: this.#altura,
     });
-    const velho = j.getBounds();
-    if (["x", "y", "width", "height"].some((k) => novo[k] !== velho[k])) j.setBounds(novo);
-    if (!j.isVisible()) j.showInactive();
+    const velho = j.getBounds(), antes = this.#desenho;
+    if (LADOS.some((k) => janela[k] !== velho[k])) j.setBounds(janela);
+    this.#desenho = desenho;
+    this.#recortar(antes && animando ? juntar(antes, desenho) : desenho);
+    // Aberta e perto da borda, ela encosta, e o desenho anda dentro da janela.
+    if (!animando && (antes?.x !== desenho.x || antes?.y !== desenho.y))
+      this.mandar("lugar", { x: desenho.x, y: desenho.y });
+
+    const mostrar = aVista({ ligada, pronta, largura: this.#largura, cheia, vez, emUso: ouvindo || focada });
+    if (mostrar === j.isVisible()) return;
+    if (mostrar) j.showInactive();
+    else j.hide();
   }
 }
