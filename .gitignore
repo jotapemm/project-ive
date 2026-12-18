@@ -44,3 +44,7 @@ empresa/*
 # Rascunho das ferramentas de desenho. O esboço aprovado fica em docs/.
 .impeccable/
 .superpowers/
+
+# o aplicativo
+app/node_modules/
+logs/*.log

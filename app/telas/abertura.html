@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>IVE</title>
+<style>
+html{height:100%;background:#050509;color:#f2f2f7;color-scheme:dark;font:16px/1.5 "Segoe UI",sans-serif}
+body{min-height:100%;margin:0;display:grid;place-content:center;justify-items:start;gap:28px;padding:40px;box-sizing:border-box}
+svg{height:64px;width:auto;display:block}
+.pingo{animation:pulsa 1.4s ease-in-out infinite}
+@keyframes pulsa{50%{opacity:.35}}
+h1{font-size:26px;line-height:1.2;font-weight:700;margin:0 0 8px;text-wrap:balance}
+p{margin:0;max-width:58ch;color:#a3a3b3;overflow-wrap:anywhere}
+.botoes{display:flex;flex-wrap:wrap;gap:10px;margin-top:24px}
+button{font:600 15px "Segoe UI",sans-serif;height:42px;padding:0 18px;border-radius:7px;cursor:pointer;border:1px solid #3a3a4c;background:transparent;color:#f2f2f7}
+button:hover{background:#15151f}
+button.sim{background:#f2f2f7;border-color:#f2f2f7;color:#050509}
+button.sim:hover{background:#dcdce6}
+button:focus-visible{outline:2px solid #a08cff;outline-offset:3px}
+[hidden]{display:none}
+@media (prefers-reduced-motion:reduce){.pingo{animation:none}}
+</style>
+</head>
+<body>
+<svg viewBox="0 0 143 60" role="img" aria-label="ive">
+  <rect class="pingo" width="14" height="14" fill="#8257f5"/>
+  <rect y="23" width="14" height="37" fill="#f2f2f7"/>
+  <polygon points="24,0 39,0 53,40 67,0 82,0 60.5,60 45.5,60" fill="#f2f2f7"/>
+  <path d="M136 30A23 23 0 1 0 130.6 44.8" fill="none" stroke="#f2f2f7" stroke-width="14"/>
+  <path d="M96 30H143" stroke="#f2f2f7" stroke-width="10"/>
+</svg>
+<p id="abrindo" role="status">Abrindo…</p>
+<section id="falha" role="alert" hidden>
+  <h1>A IVE não conseguiu abrir</h1>
+  <p id="motivo"></p>
+  <div class="botoes">
+    <button class="sim" id="tentar">Tentar de novo</button>
+    <button id="registro">Abrir o registro</button>
+  </div>
+</section>
+<script src="/_app/abertura.js"></script>
+</body>
+</html>

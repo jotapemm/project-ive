@@ -72,8 +72,9 @@ alternativa é o modelo escrever a tabela na resposta: lento no qwen, e ele erra
 
 ### A casca (`app/`)
 
-- **Liga o servidor** numa porta livre, espera `/saude` responder e só então mostra a
-  janela. Se o servidor cair, religa uma vez. Se cair de novo, diz o que houve e oferece
+- **Liga o servidor** numa porta livre e espera `/saude` responder. A janela aparece na hora,
+  com a marca, e a interface entra quando ele responde: sem isso a pessoa acha que não abriu
+  e clica de novo. Se o servidor cair, religa uma vez. Se cair de novo, diz o que houve e oferece
   "Tentar de novo" e "Abrir o registro".
 - **Um app só:** abrir de novo traz a janela que já existe.
 - **Fechar a janela não encerra a IVE.** Ela fica na bandeja e na ilha, e avisa isso na

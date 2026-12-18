@@ -332,6 +332,13 @@ def obter(id: str) -> Sessao:
         return _SESSOES[id]
 
 
+def abertas() -> list[dict]:
+    with _trava:
+        lista = list(_SESSOES.values())
+    # Fora do cadeado: `estado` pega o cadeado da sessão.
+    return [{"id": s.id, "estado": s.estado} for s in lista]
+
+
 def encerrar(id: str) -> None:
     with _trava:
         s = _SESSOES.pop(id)
