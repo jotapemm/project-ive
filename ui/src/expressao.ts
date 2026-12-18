@@ -14,8 +14,12 @@ export type Momento = {
   pergunta: Pergunta["categoria"] | null;
   /** A última coisa da conversa foi um erro. */
   problema: boolean;
+  /** Acabou de reconhecer um trabalho que já fez. */
+  lembrou: boolean;
   /** Acabou de terminar um trabalho. */
   fechou: boolean;
+  /** Quantas linhas da tabela pedem a atenção da pessoa. */
+  pendencias: number;
   falando: boolean;
   rodando: boolean;
   /** Com uma ferramenta em uso agora. */
@@ -28,7 +32,9 @@ export function expressaoDe(m: Partial<Momento>): Expressao {
   if (m.ouvindo) return "ouvindo";
   if (m.pergunta) return m.pergunta === "fora_do_plano" ? "seria" : "tuavez";
   if (m.problema) return "preocupada";
-  if (m.fechou) return "feliz";
+  if (m.lembrou) return "piscadinha";
+  // Terminou, mas não está tudo certo: sorrir esconderia o que falta.
+  if (m.fechou) return m.pendencias ? "preocupada" : "feliz";
   if (m.falando) return "falando";
   if (m.rodando) return m.ferramenta ? "focada" : "pensando";
   return m.dormindo ? "cochilando" : "pronta";
