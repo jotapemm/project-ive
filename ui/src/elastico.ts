@@ -15,8 +15,9 @@ import type { Casca } from "./casca";
 
 const ABRIR = { duration: 380, easing: "cubic-bezier(.2, 1.12, .3, 1)" }; // sai rápido e pousa
 const FECHAR = { duration: 260, easing: "cubic-bezier(.3, 0, .1, 1)" };
-const NASCER = { duration: 420, easing: "cubic-bezier(.2, 1.3, .3, 1)" };
 const SUMIR = { duration: 130, easing: "ease-out" };
+
+const PINGO = 12;
 
 type Caixa = { x: number; y: number; w: number; h: number };
 const menosMovimento = matchMedia("(prefers-reduced-motion: reduce)");
@@ -60,10 +61,12 @@ export function useElastico(casca: Casca, cena: string, avista: boolean) {
     const velha = alvo.current && el.getBoundingClientRect(); // no meio do caminho também vale
     parar(nova);
     if (menosMovimento.matches) return casca.ilha.assentar();
-    andando.current = velha
-      ? el.animate([emCss({ x: velha.x, y: velha.y, w: velha.width, h: velha.height }), emCss(nova)],
-          w * h >= velha.width * velha.height ? ABRIR : FECHAR)
-      : el.animate([{ opacity: 0, transform: "scale(.4)" }, { opacity: 1, transform: "none" }], NASCER);
+    // Na primeira vez ela nasce de um pingo, no próprio centro. Crescendo, e não
+    // com scale: um scale na pílula estragaria a medida do que está dentro.
+    const de = velha
+      ? { x: velha.x, y: velha.y, w: velha.width, h: velha.height }
+      : { x: nova.x + w / 2 - PINGO / 2, y: nova.y + h / 2 - PINGO / 2, w: PINGO, h: PINGO };
+    andando.current = el.animate([emCss(de), emCss(nova)], w * h >= de.w * de.h ? ABRIR : FECHAR);
     andando.current.onfinish = () => {
       andando.current = null;
       casca.ilha.assentar();
