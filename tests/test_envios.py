@@ -157,6 +157,13 @@ def test_baixa_e_nota_fiscal_do_mesmo_boleto_nao_sao_boleto(rotina):
     assert t["boletos_sem_cliente"] == []
 
 
+def test_espaco_entre_letras_e_numeros_do_codigo_tambem_vale(rotina):
+    plan, pasta = rotina
+    planilha(plan, [["Cliente A", CLI_A, "LP", 1240.0, VENC, "a@x.com"]])
+    boleto_pdf(pasta, "A", "BOL HC 122026 - A - DEZEMBRO.pdf", CLI_A, 124000)
+    assert por_cliente(envios.preparar("compensacao", "2026-12"))["Cliente A"]["situacao"] == "pronto"
+
+
 def test_dois_boletos_do_mesmo_cliente_no_mes_pede_conferencia(rotina):
     plan, pasta = rotina
     planilha(plan, [["Cliente A", CLI_A, "LP", 1240.0, VENC, "a@x.com"]])
