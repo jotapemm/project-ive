@@ -13,7 +13,8 @@ Ele diz O QUÊ, não COM QUÊ: sabe que "toca the beach" é música, mas não
 extrai "the beach". Extrair argumento continua sendo trabalho do modelo
 de linguagem, ou de uma regra simples quando o formato for previsível.
 
-Ainda NÃO está ligado no loop. Treinar: python -m ive.porteiro.treinar
+Ligado em um lugar só, por enquanto: decidir se um pedido é conversa
+(ive/conversa.py). Treinar: python -m ive.porteiro.treinar
 """
 
 from functools import lru_cache
@@ -44,6 +45,12 @@ def _modelo():
             "  python -m ive.porteiro.treinar"
         )
     return joblib.load(_MODELO)
+
+
+def chances(texto: str) -> dict[str, float]:
+    """A chance de cada intenção. Serve para somar várias: "é alguma conversa?"."""
+    modelo = _modelo()
+    return {str(c): float(p) for c, p in zip(modelo.classes_, modelo.predict_proba([texto])[0])}
 
 
 def classificar(texto: str) -> tuple[str, float]:
