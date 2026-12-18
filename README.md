@@ -438,6 +438,7 @@ app/ilha.mjs          a janela transparente, e quando ela aparece
 app/lugar.mjs         onde ela fica (só conta)
 app/ponte.cjs         o que as telas podem pedir à casca: window.ive
 ui/src/Faixa.tsx      o que ela mostra
+ui/src/elastico.ts    ela esticando e encolhendo
 ui/src/sessao.ts      a sessão com o servidor, igual nas duas telas
 ui/src/conversa.ts    os eventos viram a conversa (só conta)
 ive/janela.py         tela cheia e foco, que só o Windows sabe
@@ -450,6 +451,9 @@ ive/janela.py         tela cheia e foco, que só o Windows sabe
 - **Só aprova nela o que cabe nela:** até três passos, sem pendência. O resto
   abre a janela. Os botões nascem desligados por um instante, porque a pergunta
   aparece de repente onde alguém pode estar clicando.
+- **Estica e encolhe** em vez de piscar de um tamanho para outro. A janela dela
+  fica parada e maior que o desenho; o que sobra é recortado, e o clique passa
+  para o programa de baixo.
 - Arrasta para **qualquer lugar da tela**, e para outro monitor. Some com programa em tela cheia,
   menos quando ela espera por você. Para esconder: botão direito, ou Ajustes.
 
