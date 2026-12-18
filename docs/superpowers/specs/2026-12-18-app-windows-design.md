@@ -156,7 +156,7 @@ Se duas valem ao mesmo tempo: ouvindo, depois a vez da pessoa, depois problema, 
 
 ## A ilha
 
-Uma faixa pequena no topo e no centro da tela, por cima dos outros programas.
+Uma faixa pequena, que nasce no topo e no centro da tela, por cima dos outros programas.
 
 | Estado | Mostra |
 |---|---|
@@ -179,7 +179,7 @@ Uma faixa pequena no topo e no centro da tela, por cima dos outros programas.
 - **Escrita fora do plano** se decide na janela, onde aparece o que ela ia fazer. Na ilha dá
   só para recusar.
 - **"Sim" falado não aprova.** Transcrição erra, e aprovação é clique ou tecla.
-- Dá para arrastar para os lados, escolher o monitor e esconder. Programa em tela cheia
+- Dá para arrastar para qualquer lugar da tela, levar para outro monitor e esconder. Programa em tela cheia
   esconde a ilha, menos quando ela está roxa.
 
 ## A janela grande
