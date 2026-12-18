@@ -1,0 +1,395 @@
+/**
+ * A ilha: a IVE no topo da tela, por cima dos outros programas.
+ *
+ * É a mesma conversa da janela (sessao.ts), num resumo. O que a pessoa não
+ * consegue LER aqui, ela não aprova aqui: plano grande abre a janela.
+ *
+ * O nome do arquivo é Faixa.tsx porque, no Windows, Ilha.tsx e ilha.tsx são
+ * o mesmo arquivo.
+ *
+ * Duas coisas que parecem detalhe e não são:
+ *   - ela nunca pega o teclado sozinha. Só quando a pessoa clica para
+ *     escrever, ou aperta o atalho com uma pergunta aberta;
+ *   - os botões de decidir nascem desligados por um instante. A pergunta
+ *     aparece de repente no topo da tela, onde alguém pode estar clicando.
+ */
+
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import * as api from "./api";
+import { porExtenso } from "./atalho";
+import type { Ajustes, Casca } from "./casca";
+import { cabeNaIlha, estacoes, pendenteDe } from "./conversa";
+import { criarEscuta } from "./escuta";
+import * as escolha from "./escolha";
+import { expressaoDe, tempo } from "./expressao";
+import { ESTADO, falaDaPergunta } from "./frases";
+import { useDormindo, useFala, useGuardado } from "./ganchos";
+import { useGravacao } from "./microfone";
+import { modeloDaVez } from "./modelo";
+import * as modos from "./modo";
+import * as pessoa from "./pessoa";
+import { estadoPorExtenso, useCronometro } from "./Presenca";
+import { Rosto } from "./Rosto";
+import { useSessao } from "./sessao";
+import { Traco } from "./Traco";
+import { resumo, vistaDe } from "./vista";
+import * as voz from "./voz";
+import "./ilha.css";
+
+const LAPIS = "M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4";
+const MICROFONE = "M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM5 11a7 7 0 0 0 14 0M12 18v3";
+const JANELA = "M4 5h16v14H4zM4 9h16";
+const FECHAR = "M6 6l12 12M18 6 6 18";
+const SUBIR = "M12 19V5M6 11l6-6 6 6";
+
+const APRESENTAR = 8000; // ms com o atalho escrito, ao abrir
+const NA_TELA = { ive: 20_000, erro: 60_000 }; // ms com o resultado à vista
+const ARMAR = 800; // ms até os botões de decidir valerem
+const ARRASTAR = 4; // px de mouse até deixar de ser clique
+
+export function Faixa({ casca }: { casca: Casca }) {
+  const [saude, setSaude] = useState<api.Saude | null>(null);
+  const [ajustes, setAjustes] = useState<Ajustes | null>(null);
+  const [escolhido] = useGuardado(escolha.CHAVE, escolha.carregar, escolha.guardar);
+  const [modo] = useGuardado(modos.CHAVE, modos.carregar, modos.guardar);
+  const [nome] = useGuardado(pessoa.CHAVE, pessoa.carregar, pessoa.guardar);
+  const [vozPref] = useGuardado(voz.CHAVE, voz.carregar, voz.guardar);
+  const { falando, falar, calar } = useFala(vozPref);
+  const modelo = modeloDaVez(saude, escolhido);
+
+  const [emFoco, setEmFoco] = useState(false);
+  const [perto, setPerto] = useState(false); // o mouse está em cima
+  const [apresentando, setApresentando] = useState(true);
+  const [escrevendo, setEscrevendo] = useState(false);
+  const [rascunho, setRascunho] = useState("");
+  const [visto, setVisto] = useState<unknown>(null);
+  const [armado, setArmado] = useState(false);
+  const porVoz = useRef(false); // perguntou falando: responde falando
+
+  const s = useSessao({
+    modelo,
+    aoPerguntar: (p) => porVoz.current && falar(falaDaPergunta(p.categoria, p.plano?.entendimento)),
+    aoConcluir: (texto) => (porVoz.current || vozPref.auto) && falar(texto),
+  });
+
+  function mandar(texto: string, falado: boolean) {
+    if (!texto.trim()) return;
+    porVoz.current = falado;
+    calar();
+    s.enviar(texto);
+  }
+
+  /* --- o microfone ------------------------------------------------------ */
+
+  const escuta = useRef(criarEscuta());
+  const mic = useGravacao(
+    (texto) => mandar(texto, true),
+    (rms) => {
+      const r = escuta.current(rms, performance.now());
+      if (r === "acabou") mic.parar();
+      if (r === "nada") mic.cancelar();
+    },
+  );
+  function ouvir() {
+    calar(); // senão o microfone grava a própria IVE
+    escuta.current = criarEscuta();
+    mic.comecar();
+  }
+  const ouvindo = mic.estado === "gravando";
+  useEffect(() => casca.ilha.ouvindo(ouvindo), [casca, ouvindo]);
+
+  /* --- em que pé está ---------------------------------------------------- */
+
+  const pergunta = pendenteDe(s.mensagens)?.pergunta;
+  const ultima = s.mensagens.at(-1);
+  const novidade = !s.rodando && s.mensagens.length > s.deAntes && ultima !== visto
+    && (ultima?.tipo === "ive" || ultima?.tipo === "erro") ? ultima : null;
+  const vista = vistaDe({
+    nome, emFoco, mic: mic.estado, escrevendo, pergunta: !!pergunta, rodando: s.rodando,
+    novidade: novidade?.tipo ?? null,
+  });
+  const dormindo = useDormindo(s.rodando || ouvindo);
+  const expressao = expressaoDe({
+    ouvindo, pergunta: pergunta?.categoria ?? null, problema: novidade?.tipo === "erro",
+    fechou: s.fechou, falando, rodando: s.rodando || mic.estado === "ouvindo",
+    ferramenta: s.ferramenta, dormindo,
+  });
+  const trabalhando = s.rodando && !pergunta;
+  const segundos = useCronometro(trabalhando);
+  const teclas = ajustes?.atalhoPronto ? porExtenso(ajustes.atalho) : "";
+
+  // Viu na janela, não precisa ver de novo aqui.
+  useEffect(() => {
+    if (!novidade) return;
+    if (emFoco) return setVisto(novidade);
+    const id = setTimeout(() => setVisto(novidade), NA_TELA[novidade.tipo]);
+    return () => clearTimeout(id);
+  }, [novidade, emFoco]);
+
+  useEffect(() => {
+    setArmado(false);
+    if (vista !== "vez") return;
+    const id = setTimeout(() => setArmado(true), ARMAR);
+    return () => clearTimeout(id);
+  }, [vista, pergunta?.id]);
+
+  // O microfone não abriu, ou não deu para entender: diz, e segue.
+  const [queixa, setQueixa] = useState<string | null>(null);
+  useEffect(() => {
+    setQueixa(mic.erro);
+    if (!mic.erro) return;
+    const id = setTimeout(() => setQueixa(null), 5000);
+    return () => clearTimeout(id);
+  }, [mic.erro]);
+
+  /* --- a casca ----------------------------------------------------------- */
+
+  useEffect(() => {
+    api.saude().then(setSaude).catch(() => {});
+    casca.ajustes.ler().then(setAjustes);
+    const id = setTimeout(() => setApresentando(false), APRESENTAR);
+    return () => clearTimeout(id);
+  }, [casca]);
+
+  const decidir = useRef<HTMLDivElement>(null);
+  // O atalho pediu o teclado, e os botões ainda estavam desligados.
+  const querTeclado = useRef(false);
+  const focarNoNao = () => decidir.current?.querySelector("button")?.focus();
+  useEffect(() => {
+    if (armado && querTeclado.current) focarNoNao();
+    if (armado || vista !== "vez") querTeclado.current = false;
+  }, [armado, vista]);
+  const atalho = useRef(() => {});
+  atalho.current = () => {
+    if (ouvindo) return mic.parar();
+    if (pergunta) {
+      if (!cabeNaIlha(pergunta)) return casca.janela.mostrar();
+      // O foco cai no "Não": aprovar pede um gesto a mais.
+      casca.ilha.focar(true);
+      if (armado) focarNoNao();
+      else querTeclado.current = true;
+      return;
+    }
+    if (!s.rodando && mic.estado === "parado") ouvir();
+  };
+  useEffect(() => {
+    const largar = [
+      casca.ao("atalho", () => atalho.current()),
+      casca.ao("cancelar", () => mic.cancelar()),
+      casca.ao("foco", setEmFoco),
+      casca.ao("ajustes", setAjustes),
+    ];
+    return () => largar.forEach((f) => f());
+  }, [casca, mic.cancelar]);
+
+  // A janela da ilha tem o tamanho exato do que está desenhado.
+  const caixa = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = caixa.current!;
+    const medir = () => {
+      const r = el.getBoundingClientRect();
+      casca.ilha.tamanho(vista === "nada" ? 0 : r.width, vista === "nada" ? 0 : r.height);
+    };
+    medir();
+    const ro = new ResizeObserver(medir);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [casca, vista]);
+
+  /* --- escrever ---------------------------------------------------------- */
+
+  const campo = useRef<HTMLInputElement>(null);
+  function escrever() {
+    setEscrevendo(true);
+    casca.ilha.focar(true);
+  }
+  function largar() {
+    setEscrevendo(false);
+    casca.ilha.focar(false);
+  }
+  useEffect(() => {
+    if (vista === "escrevendo") campo.current?.focus();
+  }, [vista]);
+  useEffect(() => {
+    const saiu = () => setEscrevendo(false); // o rascunho fica
+    window.addEventListener("blur", saiu);
+    return () => window.removeEventListener("blur", saiu);
+  }, []);
+
+  /* --- arrastar ----------------------------------------------------------- */
+
+  const puxada = useRef<{ x: number; andando: boolean } | null>(null);
+  const arrasto = {
+    onPointerDown: (e: React.PointerEvent) => {
+      if (e.button !== 0 || (e.target as Element).closest("button, input")) return;
+      puxada.current = { x: e.screenX, andando: false };
+      e.currentTarget.setPointerCapture(e.pointerId);
+    },
+    onPointerMove: (e: React.PointerEvent) => {
+      const p = puxada.current;
+      if (!p || p.andando || Math.abs(e.screenX - p.x) < ARRASTAR) return;
+      p.andando = true;
+      casca.ilha.arrastar();
+    },
+    onPointerUp: () => {
+      if (puxada.current?.andando) casca.ilha.soltar();
+      puxada.current = null;
+    },
+    onPointerCancel: () => {
+      casca.ilha.soltar();
+      puxada.current = null;
+    },
+  };
+
+  const abrir = (
+    <button className="icone" onClick={() => casca.janela.mostrar()} aria-label="Abrir a janela da IVE" title="Abrir a janela">
+      <Traco d={JANELA} />
+    </button>
+  );
+  const responder = (sim: boolean) => {
+    casca.ilha.focar(false);
+    s.responder(pergunta!.id, sim, sim ? modo : undefined);
+  };
+
+  return (
+    <div className="moldura" ref={caixa}>
+      <div
+        className={`ilha ${vista}`}
+        onPointerEnter={() => setPerto(true)}
+        onPointerLeave={() => setPerto(false)}
+        onContextMenu={(e) => {
+          e.preventDefault();
+          casca.ilha.menu();
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") largar();
+        }}
+        {...arrasto}
+      >
+        <Rosto expressao={expressao} tamanho={vista === "ouvindo" ? 52 : 34} volume={mic.nivel} />
+
+        {vista === "quieta" && queixa && <p className="situacao" role="alert">{queixa}</p>}
+        {vista === "quieta" && !queixa && !perto && apresentando && teclas && !emFoco && <p>{teclas} para falar</p>}
+        {vista === "quieta" && !queixa && perto && (
+          <>
+            <button className="icone" onClick={ouvir} aria-label="Falar com a IVE" title={teclas ? `Falar (${teclas})` : "Falar"}>
+              <Traco d={MICROFONE} />
+            </button>
+            <button className="icone" onClick={escrever} aria-label="Escrever para a IVE" title="Escrever">
+              <Traco d={LAPIS} />
+            </button>
+            {abrir}
+          </>
+        )}
+
+        {vista === "escrevendo" && (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!rascunho.trim()) return;
+              mandar(rascunho, false);
+              setRascunho("");
+              largar();
+            }}
+          >
+            <input
+              ref={campo}
+              value={rascunho}
+              onChange={(e) => setRascunho(e.target.value)}
+              placeholder="O que eu resolvo para você?"
+              aria-label="Pedido para a IVE"
+              maxLength={2000}
+            />
+            <button className="icone cheio" disabled={!rascunho.trim()} aria-label="Enviar" title="Enviar">
+              <Traco d={SUBIR} />
+            </button>
+          </form>
+        )}
+
+        {vista === "ouvindo" && (
+          <>
+            <p role="status"><b>Ouvindo</b>{teclas && <small>{teclas} quando acabar</small>}</p>
+            <button onClick={mic.cancelar}>Cancelar</button>
+          </>
+        )}
+
+        {vista === "entendendo" && <p role="status"><b>Entendendo</b></p>}
+
+        {vista === "trabalhando" && (
+          <>
+            <Estacoes s={s} />
+            <p role="status" className="frase">
+              {s.plano?.passos.find((p) => p.numero === s.plano!.agora)?.descricao
+                ?? estadoPorExtenso(expressao, segundos, modelo?.motor === "local")}
+            </p>
+            {segundos >= 3 && <time aria-hidden>{tempo(segundos)}</time>}
+            <button onClick={s.parar}>Parar</button>
+          </>
+        )}
+
+        {vista === "vez" && pergunta && (
+          <Pergunta pergunta={pergunta} armado={armado} aoVer={() => casca.janela.mostrar()}
+            aoResponder={responder} botoes={decidir} />
+        )}
+
+        {(vista === "fechou" || vista === "problema") && novidade && (
+          <>
+            <p role="status" className={`frase ${vista === "problema" ? "situacao problema" : ""}`}>
+              {resumo((novidade as { texto: string }).texto) || ESTADO.feliz}
+            </p>
+            <button onClick={() => casca.janela.mostrar()}>Abrir</button>
+            <button className="icone" onClick={() => setVisto(novidade)} aria-label="Dispensar" title="Dispensar">
+              <Traco d={FECHAR} />
+            </button>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** O plano aprovado, um quadradinho por passo. */
+function Estacoes({ s }: { s: Parameters<typeof estacoes>[0] }) {
+  const linha = estacoes(s);
+  if (!linha.length) return null;
+  const feitos = linha.filter((e) => e === "feito").length;
+  return (
+    <span className="estacoes" role="img" aria-label={`${feitos} de ${linha.length} passos feitos`}>
+      {linha.map((e, i) => <i key={i} className={e} />)}
+    </span>
+  );
+}
+
+function Pergunta({ pergunta: p, armado, aoVer, aoResponder, botoes }: {
+  pergunta: api.Pergunta;
+  armado: boolean;
+  aoVer: () => void;
+  aoResponder: (sim: boolean) => void;
+  botoes: React.RefObject<HTMLDivElement | null>;
+}) {
+  const cabe = cabeNaIlha(p);
+  const passos = p.plano?.passos ?? [];
+  const frase = p.categoria === "plano"
+    ? cabe ? p.plano!.entendimento : passos.length ? `Montei um plano com ${passos.length} passos` : "Olha o que eu entendi"
+    : p.categoria === "fora_do_plano" ? ESTADO.seria
+    : p.passo ? `Passo ${p.passo.numero}: ${p.passo.descricao}` : "Posso fazer isto?";
+
+  return (
+    <div className="pergunta" role="alertdialog" aria-label="A IVE espera a sua resposta">
+      <p>{frase}</p>
+      {cabe && p.categoria === "plano" && (
+        <ol>{passos.map((x) => <li key={x.numero}>{x.descricao}</li>)}</ol>
+      )}
+      {cabe && p.categoria === "mundo" && <code>{p.resumo}</code>}
+      <div ref={botoes}>
+        {(cabe || p.categoria === "fora_do_plano") && (
+          <button disabled={!armado} onClick={() => aoResponder(false)}>Não</button>
+        )}
+        {cabe && <button className="cheio" disabled={!armado} onClick={() => aoResponder(true)}>Sim</button>}
+        <button className={cabe ? "quieto" : "cheio"} onClick={aoVer}>
+          {p.categoria === "plano" ? "Ver o plano" : "Ver na janela"}
+        </button>
+      </div>
+    </div>
+  );
+}
