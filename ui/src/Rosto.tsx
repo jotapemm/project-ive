@@ -7,11 +7,14 @@
  * O processador é do modelo local. Por isso o laço roda a 30 quadros, dorme
  * entre um movimento e outro, e cochilando para de vez. Com a janela
  * escondida, o navegador já não chama o requestAnimationFrame.
+ *
+ * A exceção é quando ela segue o mouse: a 30 o olhar anda aos trancos, e aí
+ * vale todo quadro que a tela der.
  */
 
 import { useEffect, useLayoutEffect, useRef } from "react";
 import {
-  assentou, DE_OLHO_FECHADO, EXPRESSOES, formas, noLimite, olhar, olharPara, pose, soltarOlhar, vida,
+  aoOlhar, assentou, DE_OLHO_FECHADO, EXPRESSOES, formas, noLimite, olhar, olharPara, pose, seguindo, soltarOlhar, vida,
   type Atributos, type Expressao, type Pose,
 } from "./cara";
 
@@ -87,7 +90,7 @@ export function Rosto({
     const passo = () => {
       const t = performance.now() / 1000;
       const nascendo = c.nasceu !== null && t - c.nasceu < NASCER;
-      if (!nascendo && t - antes < passoMinimo) {
+      if (!nascendo && !seguindo() && t - antes < passoMinimo) {
         quadro = requestAnimationFrame(passo);
         return;
       }
@@ -135,13 +138,21 @@ export function Rosto({
         return;
       }
       if (expressao === "cochilando") return;
-      espera = window.setTimeout(() => {
-        antes = performance.now() / 1000 - passoMinimo; // o sono não conta como tempo da mola
-        quadro = requestAnimationFrame(passo);
-      }, ESPIAR);
+      espera = window.setTimeout(continuar, ESPIAR);
+    };
+    const continuar = () => {
+      espera = 0;
+      antes = performance.now() / 1000 - 0.016; // o sono não conta como tempo da mola
+      quadro = requestAnimationFrame(passo);
     };
     quadro = requestAnimationFrame(passo);
+    const largar = aoOlhar(() => {
+      if (!espera) return; // já está acordada
+      clearTimeout(espera);
+      continuar();
+    });
     return () => {
+      largar();
       cancelAnimationFrame(quadro);
       clearTimeout(espera);
     };
