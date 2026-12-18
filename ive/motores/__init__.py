@@ -52,12 +52,12 @@ def modelos(baixados: list[str] | None) -> list[dict]:
         locais = [item("local", config.MODELO_LOCAL,
                        "Abra o Ollama neste computador e tente de novo."
                        if baixados is None else
-                       "Nenhum modelo baixado no Ollama. Peça a quem instalou a IVE.")]
+                       "Nenhum modelo baixado no Ollama. Peça a quem instalou a iVE.")]
     else:
         # False vem antes de True: o padrão do config abre a lista.
         ordem = sorted(baixados, key=lambda m: (m != config.MODELO_LOCAL, m.lower()))
         locais = [item("local", m) for m in ordem]
 
     sem_chave = ("" if config.API_KEY else
-                 "Falta a chave de acesso do Claude. Peça a quem instalou a IVE.")
+                 "Falta a chave de acesso do Claude. Peça a quem instalou a iVE.")
     return locais + [item("anthropic", config.MODELO, sem_chave)]
