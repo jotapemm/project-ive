@@ -100,7 +100,8 @@ alternativa é o modelo escrever a tabela na resposta: lento no qwen, e ele erra
 
 - O pedaço de `App.tsx` que cuida da sessão (hoje com mais de mil linhas, junto com a tela)
   vira um arquivo próprio, usado pela ilha e pela janela.
-- A casca guarda **qual** é a sessão atual. O conteúdo é sempre do servidor.
+- As duas telas combinam **qual** é a sessão atual pelo `localStorage`, que dividem por terem
+  a mesma origem. O conteúdo é sempre do servidor.
 - Uma conversa ativa por vez. "Novo" encerra a atual nas duas telas.
 - Esconder a janela **não** encerra a sessão. Hoje sair da página encerra, e isso continua
   valendo no navegador.
@@ -159,7 +160,7 @@ Uma faixa pequena no topo e no centro da tela, por cima dos outros programas.
 
 | Estado | Mostra |
 |---|---|
-| Quieta | rosto e o atalho |
+| Quieta | só o rosto; o atalho nos primeiros segundos, e os botões quando o mouse passa |
 | Ouvindo | rosto grande, "ouvindo" e Cancelar |
 | Escrevendo | rosto e uma linha de texto |
 | Trabalhando | rosto, quadradinhos do plano, passo atual, contagem e Parar |
@@ -175,6 +176,8 @@ Uma faixa pequena no topo e no centro da tela, por cima dos outros programas.
   não quando sobe. Dentro da janela, segurar Espaço continua valendo.
 - **Plano se aprova na ilha só quando cabe nela:** até três passos, sem limite declarado. Maior
   que isso, o botão é "Ver o plano" e abre a janela. Ninguém aprova o que não leu.
+- **Escrita fora do plano** se decide na janela, onde aparece o que ela ia fazer. Na ilha dá
+  só para recusar.
 - **"Sim" falado não aprova.** Transcrição erra, e aprovação é clique ou tecla.
 - Dá para arrastar para os lados, escolher o monitor e esconder. Programa em tela cheia
   esconde a ilha, menos quando ela está roxa.
