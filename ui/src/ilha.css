@@ -1,5 +1,6 @@
-/* A ilha (Faixa.tsx). A janela dela é transparente e tem o tamanho da
-   .moldura: o que sobra em volta é só o espaço da sombra. */
+/* A ilha (Faixa.tsx). A janela dela é transparente e tem o tamanho exato da
+   .moldura, sem sombra: qualquer sobra em volta seguraria o clique de quem
+   está no programa de baixo. */
 @import "./base.css";
 
 html, body { height: 100%; overflow: hidden; background: transparent; }
@@ -19,20 +20,21 @@ body {
   /* A janela cresce um instante depois do conteúdo: pelo centro, ninguém vê. */
   transform: translateX(-50%);
   width: max-content;
-  padding: 6px 14px 18px;
 }
 
 .ilha {
   display: flex;
   align-items: center;
   gap: 11px;
-  min-height: 46px;
+  min-height: 48px; /* o REPOUSO do app/lugar.mjs */
   padding: 6px;
-  border: 1px solid var(--borda);
+  border: 1px solid var(--borda-forte);
   border-radius: 14px;
   background: var(--fundo);
-  box-shadow: 0 8px 16px -6px rgb(0 0 0 / .55);
+  cursor: grab;
 }
+
+.ilha.arrastando { cursor: grabbing; }
 
 .ilha > :not(.rosto) { animation: ive-chega .28s var(--pouso) backwards; }
 .ilha > :last-child:not(.rosto):not(.icone) { margin-right: 6px; }
