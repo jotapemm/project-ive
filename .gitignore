@@ -40,3 +40,7 @@ ive/porteiro/modelo.joblib
 # As rotinas de envio de cada empresa: têm caminhos do servidor dela.
 empresa/*
 !empresa/envios.exemplo.json
+
+# Rascunho das ferramentas de desenho. O esboço aprovado fica em docs/.
+.impeccable/
+.superpowers/
