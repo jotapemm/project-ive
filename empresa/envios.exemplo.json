@@ -1,6 +1,7 @@
 {
   "rotinas": {
     "compensacao": {
+      "titulo": "Compensação",
       "descricao": "Honorários de compensação e restituição",
       "planilha": "C:/caminho/para/CONTROLE - FINANCEIRO.xlsx",
       "aba": "{MES}",
