@@ -135,7 +135,7 @@ def esquecer(termo: str) -> int:
     for a in velhas:
         print(_linha(a))
     print("\nOs arquivos da pasta de dados e as cópias de segurança (OneDrive, "
-          "backup) NÃO são apagados por aqui.\nA IVE precisa estar fechada.")
+          "backup) NÃO são apagados por aqui.\nA iVE precisa estar fechada.")
     if not _confirmar():
         print("Nada foi apagado.")
         return 1
@@ -149,7 +149,7 @@ def esquecer(termo: str) -> int:
 
 def main(argv: Optional[list[str]] = None) -> int:
     p = argparse.ArgumentParser(prog="python -m ive.memoria",
-                                description="Suporte: o que a IVE guardou desta empresa.")
+                                description="Suporte: o que a iVE guardou desta empresa.")
     sub = p.add_subparsers(dest="comando", required=True)
     sub.add_parser("listar", help="as receitas e o tamanho do histórico")
     sub.add_parser("ver", help="uma receita inteira").add_argument("alvo", metavar="código")
