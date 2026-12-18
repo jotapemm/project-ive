@@ -166,6 +166,9 @@ def _boletos(r: dict, ano: str, mes: str) -> list[dict]:
     # "NFS BOL ..." são a baixa e a nota do mesmo boleto, não o boleto.
     codigo = r["codigo"].format(mm=mes, aaaa=ano, aa=ano[2:])
     partes = r"\s+".join(re.escape(p) for p in codigo.split())
+    # "HR 092022" e "HR092022" são o mesmo código: espaço opcional na virada
+    # das letras para os números.
+    partes = re.sub(r"(?<=[A-Za-z])(?=\d)", r"\\s*", partes)
     achar = re.compile(rf"^\s*{partes}(?!\d)", re.IGNORECASE)
     raiz = Path(r["pasta_boletos"])
     referencia = date(int(ano), int(mes), 15)
