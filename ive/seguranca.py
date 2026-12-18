@@ -35,7 +35,7 @@ def caminho_seguro(caminho: str, deve_existir: bool = True) -> Path:
     except ValueError:
         raise CaminhoRecusado(
             f"Acesso negado: '{caminho}' está fora da pasta de dados. "
-            f"A IVE só lê arquivos dentro de {config.DADOS.name}/."
+            f"A iVE só lê arquivos dentro de {config.DADOS.name}/."
         )
 
     if alvo.suffix.lower() not in EXTENSOES_PERMITIDAS:
