@@ -87,7 +87,7 @@ export class Servidor extends EventEmitter {
     const { raiz, registro, ambiente, ligar, existe, prazo } = this.#op;
     const python = ambiente.IVE_PYTHON || join(raiz, ".venv", "Scripts", "python.exe");
     if (!existe(python)) {
-      this.#mudar("falhou", `Não achei o Python da IVE em ${python}. `
+      this.#mudar("falhou", `Não achei o Python da iVE em ${python}. `
         + "Faça a instalação do README e tente de novo.");
       return;
     }
@@ -137,9 +137,9 @@ export class Servidor extends EventEmitter {
       this.#mudar("pronto");
     } else if (fim === "demorou") {
       p.kill();
-      this.#mudar("falhou", `A IVE demorou demais para abrir. ${VEJA}`);
+      this.#mudar("falhou", `A iVE demorou demais para abrir. ${VEJA}`);
     } else {
-      this.#mudar("falhou", `A IVE fechou sozinha enquanto abria. ${VEJA}`);
+      this.#mudar("falhou", `A iVE fechou sozinha enquanto abria. ${VEJA}`);
     }
   }
 
@@ -175,7 +175,7 @@ export class Servidor extends EventEmitter {
     if (this.#op.agora() - this.#prontoDesde >= this.#op.estavel) this.#quedas = 0;
     this.#quedas += 1;
     if (this.#quedas > 1) {
-      this.#mudar("falhou", `A IVE caiu duas vezes seguidas. ${VEJA}`);
+      this.#mudar("falhou", `A iVE caiu duas vezes seguidas. ${VEJA}`);
       return;
     }
     this.#mudar("abrindo");
