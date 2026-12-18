@@ -23,7 +23,7 @@ const PISCADA = 1500;
 const DO_ARQUIVO = [400, 413, 415];
 
 const SESSAO_PERDIDA =
-  "A IVE reiniciou e esqueceu a conversa anterior (e os anexos dela). Sigo numa conversa nova.";
+  "A iVE reiniciou e esqueceu a conversa anterior (e os anexos dela). Sigo numa conversa nova.";
 /** Quantas vezes tentar de novo um fluxo que caiu. */
 const RELIGAR = 4;
 const FIO_PERDIDO =
@@ -32,7 +32,7 @@ const FIO_PERDIDO =
 /** O texto que fica no cartão depois de respondido. */
 function textoDaDecisao(aprovado: boolean, modo?: api.Modo, motivo?: string): string {
   if (!aprovado) return motivo ? `Recusado: ${motivo}` : "Recusado.";
-  if (modo === "automatico") return "Aprovado — a IVE segue sozinha e para se sair do plano.";
+  if (modo === "automatico") return "Aprovado — a iVE segue sozinha e para se sair do plano.";
   if (modo === "passo_a_passo") return "Aprovado passo a passo — cada passo pede um sim.";
   return "Aprovado.";
 }
