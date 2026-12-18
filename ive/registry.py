@@ -1,5 +1,5 @@
 """
-Registro de ferramentas do IVE.
+Registro de ferramentas da IVE.
 
 Regra de ouro: se a ferramenta não está registrada aqui, o agente NÃO consegue
 executá-la. Não importa o que o modelo alucine, o que o usuário peça ou o que
@@ -9,7 +9,7 @@ venha escrito dentro de um PDF. O cardápio é o limite físico do agente.
 from dataclasses import dataclass
 from typing import Any, Callable, Dict, List, Optional
 
-# nome -> {"func", "description", "input_schema", "efeito", "alvo"}
+# nome -> {"func", "description", "input_schema", "efeito", "alvo", "tabela"}
 _REGISTRO: Dict[str, Dict[str, Any]] = {}
 
 # Quanto uma ferramenta mexe no mundo — e, por isso, quem precisa aprovar.
@@ -43,7 +43,8 @@ class Alvo:
 
 def ferramenta(nome: str, descricao: str, schema: dict,
                efeito: str = "leitura",
-               alvo: Optional[Callable[[dict], Alvo]] = None):
+               alvo: Optional[Callable[[dict], Alvo]] = None,
+               tabela: bool = False):
     """
     Decorator que registra uma função como ferramenta disponível ao modelo.
 
@@ -56,6 +57,9 @@ def ferramenta(nome: str, descricao: str, schema: dict,
     alvo: função que lê a entrada da chamada e diz onde ela vai mexer.
     Obrigatória em 'rascunho' — sem ela, não há como conferir se a escrita
     cabe no plano aprovado, e uma escrita que não dá pra conferir não entra.
+
+    tabela: o resultado são linhas para a pessoa conferir. Ele vai inteiro
+    para a tela e para o registro, sem passar pelo texto do modelo.
     """
     # As duas recusas acontecem ANTES de registrar: ferramenta mal
     # declarada não pode ficar meio-registrada no cardápio.
@@ -73,6 +77,7 @@ def ferramenta(nome: str, descricao: str, schema: dict,
             "input_schema": schema,
             "efeito": efeito,
             "alvo": alvo,
+            "tabela": tabela,
         }
         return func
 
@@ -119,6 +124,10 @@ def alvo_de(nome: str, entrada: dict) -> Optional[Alvo]:
     """Onde esta chamada vai mexer, ou None se a ferramenta não declara."""
     extrair = _meta(nome)["alvo"]
     return extrair(entrada) if extrair else None
+
+
+def eh_tabela(nome: str) -> bool:
+    return _REGISTRO.get(nome, {}).get("tabela", False)
 
 
 def listar() -> List[str]:
