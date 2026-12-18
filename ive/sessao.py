@@ -60,6 +60,18 @@ class AnexoRecusado(Exception):
         self.status = status
 
 
+# Segundos entre uma contagem e outra na tela.
+CADENCIA = 0.15
+
+# Como começa o pedido que leva arquivos. Vai para o modelo e para o log.
+COM_ANEXOS = "Arquivos que anexei nesta mensagem (na pasta de dados):"
+
+
+def sem_anexos(pedido: str) -> str:
+    """O pedido como a pessoa escreveu, sem a lista de arquivos na frente."""
+    return pedido.partition("\n\n")[2] if pedido.startswith(COM_ANEXOS) else pedido
+
+
 @dataclass
 class _Pergunta:
     id: int
@@ -85,6 +97,7 @@ class Sessao:
         self._anexos: list[str] = []      # chegaram e ainda não foram mencionados
         self._parar = threading.Event()
         self._thread: Optional[threading.Thread] = None
+        self._contou = 0.0                # quando saiu a última contagem
 
         self._tarefa = loop.Tarefa(
             usuario=usuario,
@@ -96,6 +109,10 @@ class Sessao:
             ao_plano=lambda p: self._emitir({"tipo": "plano", "plano": p.para_dict()}),
             ao_usar=lambda nome, fase, passo: self._emitir(
                 {"tipo": "ferramenta", "nome": nome, "fase": fase, "passo": passo}),
+            ao_contar=self._contar,
+            ao_tabelar=lambda nome, resultado: self._emitir(
+                {"tipo": "dados", "nome": nome, "resultado": resultado}),
+            ao_lembrar=lambda t: self._emitir({"tipo": "lembrou", "texto": t}),
             parar=self._parar,
             sessao=self.id,
         )
@@ -111,8 +128,17 @@ class Sessao:
         with self._cond:
             # O número é a posição na lista: é o que a tela manda de volta
             # ao reconectar ("já vi até o 41, me dá do 42 pra frente").
-            self._eventos.append({"n": len(self._eventos), **evento})
+            self._eventos.append({"n": len(self._eventos), "t": round(time.time(), 3), **evento})
             self._cond.notify_all()
+
+    def _contar(self, feitos: int, total: int, oque: str) -> None:
+        # Uma planilha de mil linhas não vira mil eventos: a tela não lê mais
+        # que alguns por segundo. O último sempre sai, senão pararia em 98%.
+        agora = time.monotonic()
+        if 0 < feitos < total and agora - self._contou < CADENCIA:
+            return
+        self._contou = agora
+        self._emitir({"tipo": "andamento", "feitos": feitos, "total": total, "oque": oque})
 
     def _mudar_estado(self, novo: str) -> None:
         with self._cond:
@@ -162,8 +188,7 @@ class Sessao:
             self._emitir({"tipo": "pedido", "texto": texto})
             if self._anexos:
                 lista = "\n".join(f"- {c}" for c in self._anexos)
-                texto = (f"Arquivos que anexei nesta mensagem (na pasta de dados):\n"
-                         f"{lista}\n\n{texto}")
+                texto = f"{COM_ANEXOS}\n{lista}\n\n{texto}"
                 self._anexos = []
             # A pessoa falou de novo: os dois freios se soltam aqui, e só
             # aqui. Quem é freado nunca solta o próprio freio.
