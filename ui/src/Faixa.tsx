@@ -1,5 +1,6 @@
 /**
- * A ilha: a IVE no topo da tela, por cima dos outros programas.
+ * A ilha: a IVE por cima dos outros programas. Nasce no topo da tela, e a
+ * pessoa a leva para onde quiser.
  *
  * É a mesma conversa da janela (sessao.ts), num resumo. O que a pessoa não
  * consegue LER aqui, ela não aprova aqui: plano grande abre a janela.
@@ -11,7 +12,7 @@
  *   - ela nunca pega o teclado sozinha. Só quando a pessoa clica para
  *     escrever, ou aperta o atalho com uma pergunta aberta;
  *   - os botões de decidir nascem desligados por um instante. A pergunta
- *     aparece de repente no topo da tela, onde alguém pode estar clicando.
+ *     aparece de repente onde alguém pode estar clicando.
  */
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -218,27 +219,28 @@ export function Faixa({ casca }: { casca: Casca }) {
 
   /* --- arrastar ----------------------------------------------------------- */
 
-  const puxada = useRef<{ x: number; andando: boolean } | null>(null);
+  const puxada = useRef<{ x: number; y: number; andando: boolean } | null>(null);
+  const [arrastando, setArrastando] = useState(false);
+  function soltar() {
+    if (puxada.current?.andando) casca.ilha.soltar();
+    puxada.current = null;
+    setArrastando(false);
+  }
   const arrasto = {
     onPointerDown: (e: React.PointerEvent) => {
       if (e.button !== 0 || (e.target as Element).closest("button, input")) return;
-      puxada.current = { x: e.screenX, andando: false };
+      puxada.current = { x: e.screenX, y: e.screenY, andando: false };
       e.currentTarget.setPointerCapture(e.pointerId);
     },
     onPointerMove: (e: React.PointerEvent) => {
       const p = puxada.current;
-      if (!p || p.andando || Math.abs(e.screenX - p.x) < ARRASTAR) return;
+      if (!p || p.andando || Math.hypot(e.screenX - p.x, e.screenY - p.y) < ARRASTAR) return;
       p.andando = true;
+      setArrastando(true);
       casca.ilha.arrastar();
     },
-    onPointerUp: () => {
-      if (puxada.current?.andando) casca.ilha.soltar();
-      puxada.current = null;
-    },
-    onPointerCancel: () => {
-      casca.ilha.soltar();
-      puxada.current = null;
-    },
+    onPointerUp: soltar,
+    onPointerCancel: soltar,
   };
 
   const abrir = (
@@ -254,7 +256,7 @@ export function Faixa({ casca }: { casca: Casca }) {
   return (
     <div className="moldura" ref={caixa}>
       <div
-        className={`ilha ${vista}`}
+        className={`ilha ${vista} ${arrastando ? "arrastando" : ""}`}
         onPointerEnter={() => setPerto(true)}
         onPointerLeave={() => setPerto(false)}
         onContextMenu={(e) => {
