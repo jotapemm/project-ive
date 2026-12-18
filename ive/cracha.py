@@ -20,7 +20,7 @@ from starlette.responses import JSONResponse
 from . import config
 
 CABECALHO = b"x-ive-cracha"  # o ASGI entrega os nomes em minúsculas
-RECUSA = "Este servidor só atende o aplicativo da IVE."
+RECUSA = "Este servidor só atende o aplicativo da iVE."
 
 
 class Cracha:
