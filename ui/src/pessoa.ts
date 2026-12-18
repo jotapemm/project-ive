@@ -5,7 +5,7 @@
  * este arquivo some. Ele não é login e não protege nada.
  */
 
-const CHAVE = "ive-nome";
+export const CHAVE = "ive-nome";
 
 export function carregar(): string {
   try {
