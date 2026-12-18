@@ -1,6 +1,6 @@
 # App de Windows, etapa 1: o programa abre — plano
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** a IVE abre com dois cliques, com a interface atual dentro, sem terminal e sem navegador.
 
@@ -41,11 +41,11 @@
 - `python -m ive.app` imprime uma linha `IVE_PORTA=<número>` quando já pode ser chamado e encerra quando o stdin fecha
 - `GET /sessoes` → `[{"id": str, "estado": str}]`
 
-- [ ] **1. Testes que falham** em `tests/test_app.py`: `test_sem_cracha_configurado_atende_todo_mundo` (200), `test_sem_cabecalho_recusa` (401), `test_cracha_errado_recusa` (401, inclusive com acento), `test_cracha_certo_atende` (200), `test_lista_as_sessoes_abertas` (id e estado `pronta`; some depois do DELETE), `test_processo_avisa_a_porta_e_morre_com_o_pai` (subprocesso real: lê a porta, 401 sem crachá, 200 com ele, fecha o stdin e o processo termina em até 10 s)
-- [ ] **2.** `python -m pytest tests/test_app.py -q` → falha por não existir `ive.app`
-- [ ] **3.** Implementar. O crachá é uma camada ASGI pura (`class Cracha: __init__(app, valor=None)`), e não `BaseHTTPMiddleware`, que seguraria o SSE. Comparar com `hmac.compare_digest` em bytes. `ive/app.py` faz o `bind` na porta 0 e entrega o socket pronto ao uvicorn: assim a porta nunca é de outro.
-- [ ] **4.** `python -m pytest -q` → tudo passa
-- [ ] **5.** Commits, um por arquivo
+- [x] **1. Testes que falham** em `tests/test_app.py`: `test_sem_cracha_configurado_atende_todo_mundo` (200), `test_sem_cabecalho_recusa` (401), `test_cracha_errado_recusa` (401, inclusive com acento), `test_cracha_certo_atende` (200), `test_lista_as_sessoes_abertas` (id e estado `pronta`; some depois do DELETE), `test_processo_avisa_a_porta_e_morre_com_o_pai` (subprocesso real: lê a porta, 401 sem crachá, 200 com ele, fecha o stdin e o processo termina em até 10 s)
+- [x] **2.** `python -m pytest tests/test_app.py -q` → falha por não existir `ive.app`
+- [x] **3.** Implementar. O crachá é uma camada ASGI pura (`class Cracha: __init__(app, valor=None)`), e não `BaseHTTPMiddleware`, que seguraria o SSE. Comparar com `hmac.compare_digest` em bytes. `ive/app.py` faz o `bind` na porta 0 e entrega o socket pronto ao uvicorn: assim a porta nunca é de outro.
+- [x] **4.** `python -m pytest -q` → tudo passa
+- [x] **5.** Commits, um por arquivo
 
 ### Tarefa 2: ligar, vigiar e desligar o Python
 
@@ -59,11 +59,11 @@
 
 Regras: Python em `IVE_PYTHON` ou `<raiz>/.venv/Scripts/python.exe`. Caiu depois de pronto → religa uma vez; nova queda em menos de 60 s → `falhou`. 60 s de pé zeram a conta. Sem porta ou sem `/saude` em 90 s → `falhou`. `parar()` fecha o stdin, espera 5 s e só então mata. Saída do Python vai para `registro`, recomeçado a cada abertura do app.
 
-- [ ] **1. Testes que falham**, com processo de mentira: fica pronto e passa o crachá no ambiente e não nos argumentos; sem `.venv` → `falhou` com o caminho no motivo; cai uma vez → religa; cai duas em menos de 60 s → `falhou` e não tenta a terceira; `parar()` fecha o stdin e não religa; raiz com espaço e acento chega inteira
-- [ ] **2.** `npm test --prefix app` → falha
-- [ ] **3.** Implementar
-- [ ] **4.** `npm test --prefix app` → passa
-- [ ] **5.** Commits
+- [x] **1. Testes que falham**, com processo de mentira: fica pronto e passa o crachá no ambiente e não nos argumentos; sem `.venv` → `falhou` com o caminho no motivo; cai uma vez → religa; cai duas em menos de 60 s → `falhou` e não tenta a terceira; `parar()` fecha o stdin e não religa; raiz com espaço e acento chega inteira
+- [x] **2.** `npm test --prefix app` → falha
+- [x] **3.** Implementar
+- [x] **4.** `npm test --prefix app` → passa
+- [x] **5.** Commits
 
 ### Tarefa 3: o endereço da tela
 
@@ -74,28 +74,28 @@ Regras: Python em `IVE_PYTHON` ou `<raiz>/.venv/Scripts/python.exe`. Caiu depois
 - `destino(url: string, dist: string): { tipo: "api", rota } | { tipo: "casca", nome } | { tipo: "arquivo", caminho } | { tipo: "nada" }`. `/api/x?y` → rota `/x?y`; `/_app/nome` → casca; o resto é arquivo de `dist`, com `/` → `index.html`
 - `navegacao(url: string): "fica" | "navegador" | "recusa"` (nossa origem fica; `https:` vai para o navegador; todo o resto é recusado)
 
-- [ ] **1. Testes que falham:** cada tipo; `?q=` preservado; pasta com espaço e acento; `/../.env`, `/..%5c.env`, `/%2e%2e/.env`, `/%` e `/C:/Windows` → `nada`; outra origem com o mesmo começo (`ive-app://tela.mau`) → recusa; `file:`, `javascript:`, `http:` → recusa
-- [ ] **2–4.** Falhar, implementar, passar. **5.** Commits
+- [x] **1. Testes que falham:** cada tipo; `?q=` preservado; pasta com espaço e acento; `/../.env`, `/..%5c.env`, `/%2e%2e/.env`, `/%` e `/C:/Windows` → `nada`; outra origem com o mesmo começo (`ive-app://tela.mau`) → recusa; `file:`, `javascript:`, `http:` → recusa
+- [x] **2–4.** Falhar, implementar, passar. **5.** Commits
 
 ### Tarefa 4: a janela, a bandeja e a saída
 
-**Files:** Create `app/principal.mjs`, `app/telas/abertura.html`, `app/icones/ive.ico`, `app/icones/ive.png`, `app/atalho.ps1`; Modify `.gitignore` (`app/node_modules/`, `logs/*.log`), `README.md` (seção "O aplicativo")
+**Files:** Create `app/principal.mjs`, `app/telas/abertura.html`, `app/icones/ive.ico`, `app/telas/abertura.js`, `app/atalho.ps1`; Modify `.gitignore` (`app/node_modules/`, `logs/*.log`), `README.md` (seção "O aplicativo")
 
 **Interfaces — Consumes:** `Servidor`, `destino`, `navegacao`, `GET /sessoes`
 
-- [ ] **1.** `principal.mjs`:
+- [x] **1.** `principal.mjs`:
   - um app só; a segunda abertura mostra a janela da primeira
   - a janela aparece já, em `/_app/abertura`, que pergunta `/_app/estado` e troca para `/` quando pronto; na falha mostra o motivo, "Tentar de novo" (`POST /_app/tentar`) e "Abrir o registro" (`POST /_app/registro`)
   - `/api` repassado com `net.fetch`; o servidor fora do ar vira `503 {"detail": "A IVE está voltando. Tente de novo em instantes."}`
   - 1280×800, mínimo 960×640, fundo `#050509`, sem menu; CSP só com a própria origem
   - fechar esconde; na primeira vez, aviso na bandeja; bandeja com "Abrir a IVE" e "Sair"
   - sair com sessão `rodando` ou `esperando_voce` pergunta antes; desligar o Windows nunca é barrado
-- [ ] **2.** `atalho.ps1` cria "IVE" na área de trabalho, apontando para o Electron do projeto
-- [ ] **3.** README e `.gitignore`
-- [ ] **4.** Commits
+- [x] **2.** `atalho.ps1` cria "IVE" na área de trabalho, apontando para o Electron do projeto
+- [x] **3.** README e `.gitignore`
+- [x] **4.** Commits
 
 ### Tarefa 5: conferir de verdade
 
-- [ ] `python -m pytest -q`, `npm test --prefix app`, `npm test --prefix ui` → tudo passa
-- [ ] No app real, por script: abre e mostra a interface; `/saude` sem crachá dá 401; a sessão recebe eventos pelo repasse; envio de arquivo; pedido de mais de 5 minutos não é cortado; abrir duas vezes; fechar e reabrir mantém a conversa; matar o Python uma e duas vezes; matar o Electron não deixa Python órfão
-- [ ] Revisão da branch, PR com a lista do que foi conferido e do que não foi
+- [x] `python -m pytest -q`, `npm test --prefix app`, `npm test --prefix ui` → tudo passa
+- [x] No app real, por script: abre e mostra a interface; `/saude` sem crachá dá 401; a sessão recebe eventos pelo repasse; envio de arquivo; pedido de mais de 5 minutos não é cortado; abrir duas vezes; fechar e reabrir mantém a conversa; matar o Python uma e duas vezes; matar o Electron não deixa Python órfão
+- [x] Revisão da branch, PR com a lista do que foi conferido e do que não foi
