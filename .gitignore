@@ -37,3 +37,6 @@ ui/.vite/
 # clona regenera com `python -m ive.porteiro.treinar`. E e pickle por
 # baixo — carregar EXECUTA codigo. Modelo que veio de fora nao se carrega.
 ive/porteiro/modelo.joblib
+# As rotinas de envio de cada empresa: têm caminhos do servidor dela.
+empresa/*
+!empresa/envios.exemplo.json
