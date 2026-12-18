@@ -177,6 +177,8 @@ body {
 
 .presenca p { font-size: 16px; font-weight: 600; }
 
+.presenca .conta,
+.palco-voz .conta,
 .presenca time,
 .palco-voz time {
   font: 13px var(--numero);
