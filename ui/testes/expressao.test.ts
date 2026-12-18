@@ -14,6 +14,9 @@ test("cada momento tem a sua", () => {
   assert.equal(expressaoDe({ pergunta: "fora_do_plano" }), "seria");
   assert.equal(expressaoDe({ problema: true }), "preocupada");
   assert.equal(expressaoDe({ fechou: true }), "feliz");
+  assert.equal(expressaoDe({ fechou: true, pendencias: 2 }), "preocupada");
+  assert.equal(expressaoDe({ pendencias: 2 }), "pronta");
+  assert.equal(expressaoDe({ lembrou: true, rodando: true }), "piscadinha");
   assert.equal(expressaoDe({ falando: true }), "falando");
   assert.equal(expressaoDe({ dormindo: true }), "cochilando");
 });
