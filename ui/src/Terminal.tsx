@@ -21,7 +21,7 @@ export function Terminal({ linhas }: { linhas: LinhaDoTerminal[] }) {
 
   return (
     <div
-      ref={caixa} className="aba-terminal" tabIndex={0} role="log" aria-label="O que a IVE fez"
+      ref={caixa} className="aba-terminal" tabIndex={0} role="log" aria-label="O que a iVE fez"
       onScroll={(e) => {
         const el = e.currentTarget;
         noFim.current = el.scrollHeight - el.scrollTop - el.clientHeight < 24;

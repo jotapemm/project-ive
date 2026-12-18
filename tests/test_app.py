@@ -39,7 +39,7 @@ def test_sem_cabecalho_recusa(cliente, monkeypatch):
     monkeypatch.setattr(config, "CRACHA", "segredo-do-app")
     r = cliente.get("/historico")
     assert r.status_code == 401
-    assert r.json()["detail"] == "Este servidor só atende o aplicativo da IVE."
+    assert r.json()["detail"] == "Este servidor só atende o aplicativo da iVE."
 
 
 @pytest.mark.parametrize("errado", [b"outro", b"segredo-do-ap", b"", "crachá".encode()])

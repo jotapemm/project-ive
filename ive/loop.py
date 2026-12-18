@@ -38,7 +38,7 @@ PAREI = "Parei a pedido da pessoa."
 # O que volta pro modelo pelas chamadas que um defeito da própria IVE
 # deixou sem resposta. "Pode não ter terminado" porque a que estava
 # rodando quando estourou talvez tenha feito parte do serviço.
-ERRO_NO_LOTE = ("Não concluída: um erro interno da IVE interrompeu o lote "
+ERRO_NO_LOTE = ("Não concluída: um erro interno da iVE interrompeu o lote "
                 "({erro}). Pode não ter terminado; confira antes de repetir.")
 
 # O que volta pro modelo depois de propor_plano. É texto fixo, e não

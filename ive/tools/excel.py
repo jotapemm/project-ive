@@ -104,7 +104,7 @@ def _abrir_rascunho(caminho: str):
         # dúvida se o rascunho existe, não se escreve nada.
         livro.api.AutoSaveOn = False
 
-    return livro, rascunho.name, "desligado pelo IVE" if ligado else "já estava desligado"
+    return livro, rascunho.name, "desligado pela iVE" if ligado else "já estava desligado"
 
 
 def _alvo(entrada: dict) -> Alvo:

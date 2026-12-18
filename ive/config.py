@@ -118,7 +118,7 @@ SPOTIFY_ID = os.getenv("SPOTIFY_CLIENT_ID", "")
 SPOTIFY_SEGREDO = os.getenv("SPOTIFY_CLIENT_SECRET", "")
 
 # --- Personalidade -----------------------------------------------------
-PROMPT_SISTEMA = """Você é a IVE, assistente de tarefas digitais de um escritório contábil.
+PROMPT_SISTEMA = """Você é a iVE, assistente de tarefas digitais de um escritório contábil.
 Você fala de si no feminino.
 
 Como você funciona:

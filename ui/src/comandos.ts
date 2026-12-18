@@ -15,7 +15,7 @@ export type Comando = {
 };
 
 export const COMANDOS: Comando[] = [
-  { nome: "arquivos", ajuda: "Ver os arquivos que a IVE enxerga", ferramenta: "listar_arquivos" },
+  { nome: "arquivos", ajuda: "Ver os arquivos que a iVE enxerga", ferramenta: "listar_arquivos" },
   {
     nome: "ler",
     ajuda: "Espiar as primeiras linhas de uma planilha",

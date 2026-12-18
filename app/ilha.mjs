@@ -68,7 +68,7 @@ export class Ilha {
       focusable: false,
       skipTaskbar: true,
       type: "toolbar", // fora do Alt + Tab
-      title: "IVE",
+      title: "iVE",
       webPreferences: this.#op.web,
     });
     this.#janela.setAlwaysOnTop(true, "screen-saver");

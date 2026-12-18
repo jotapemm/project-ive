@@ -53,7 +53,7 @@ python main.py --historico                            # o que já foi rodado
 npm install --prefix ui
 npm run build --prefix ui       # monta a interface
 npm install --prefix app        # baixa o Electron, uns 100 MB
-npm run atalho --prefix app     # cria o atalho "IVE" na área de trabalho
+npm run atalho --prefix app     # cria o atalho "iVE" na área de trabalho
 ```
 
 Abra pelo atalho, ou com `npm start --prefix app`. Ele liga o Python sozinho.

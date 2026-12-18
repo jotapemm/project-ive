@@ -178,7 +178,7 @@ export function Rosto({
       width={tamanho}
       height={tamanho}
       role="img"
-      aria-label={`IVE, ${EXPRESSOES[expressao].nome}`}
+      aria-label={`iVE, ${EXPRESSOES[expressao].nome}`}
     >
       <g>
         <rect />

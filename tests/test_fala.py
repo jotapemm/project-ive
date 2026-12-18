@@ -59,6 +59,6 @@ def test_saude_diz_a_mesma_padrao(vozes):
 
 
 def test_ela_fala_de_si_no_feminino():
-    assert config.PROMPT_SISTEMA.startswith("Você é a IVE")
+    assert config.PROMPT_SISTEMA.startswith("Você é a iVE")
     assert "no feminino" in config.PROMPT_SISTEMA
     assert "o IVE" not in config.PROMPT_SISTEMA

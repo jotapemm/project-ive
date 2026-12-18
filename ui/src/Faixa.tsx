@@ -257,7 +257,7 @@ export function Faixa({ casca }: { casca: Casca }) {
   }, []);
 
   const abrir = (
-    <button className="icone" onClick={() => casca.janela.mostrar()} aria-label="Abrir a janela da IVE" title="Abrir a janela">
+    <button className="icone" onClick={() => casca.janela.mostrar()} aria-label="Abrir a janela da iVE" title="Abrir a janela">
       <Traco d={JANELA} />
     </button>
   );
@@ -290,10 +290,10 @@ export function Faixa({ casca }: { casca: Casca }) {
           {cena === "dica" && <p>{teclas} para falar</p>}
           {vista === "quieta" && !queixa && perto && (
             <>
-              <button className="icone" onClick={ouvir} aria-label="Falar com a IVE" title={teclas ? `Falar (${teclas})` : "Falar"}>
+              <button className="icone" onClick={ouvir} aria-label="Falar com a iVE" title={teclas ? `Falar (${teclas})` : "Falar"}>
                 <Traco d={MICROFONE} />
               </button>
-              <button className="icone" onClick={escrever} aria-label="Escrever para a IVE" title="Escrever">
+              <button className="icone" onClick={escrever} aria-label="Escrever para a iVE" title="Escrever">
                 <Traco d={LAPIS} />
               </button>
               {abrir}
@@ -315,7 +315,7 @@ export function Faixa({ casca }: { casca: Casca }) {
                 value={rascunho}
                 onChange={(e) => setRascunho(e.target.value)}
                 placeholder="O que eu resolvo para você?"
-                aria-label="Pedido para a IVE"
+                aria-label="Pedido para a iVE"
                 maxLength={2000}
               />
               <button className="icone cheio" disabled={!rascunho.trim()} aria-label="Enviar" title="Enviar">
@@ -394,7 +394,7 @@ function Pergunta({ pergunta: p, armado, aoVer, aoResponder, botoes }: {
     : p.passo ? `Passo ${p.passo.numero}: ${p.passo.descricao}` : "Posso fazer isto?";
 
   return (
-    <div className="pergunta" role="alertdialog" aria-label="A IVE espera a sua resposta">
+    <div className="pergunta" role="alertdialog" aria-label="A iVE espera a sua resposta">
       <p>{frase}</p>
       {cabe && p.categoria === "plano" && (
         <ol>{passos.map((x) => <li key={x.numero}>{x.descricao}</li>)}</ol>

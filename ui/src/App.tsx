@@ -442,7 +442,7 @@ function Principal({
           {tecnico && trilha.length > 0 && (
             // Ao vivo, linha por linha, até a resposta chegar. No perfil simples
             // quem conta isso é a frase ao lado do rosto.
-            <ul className="trilha" aria-label="O que a IVE está fazendo">
+            <ul className="trilha" aria-label="O que a iVE está fazendo">
               {trilha.map((linha, i) => (
                 <li key={i} title={linha.trim()}>{linha.trim()}</li>
               ))}
@@ -537,7 +537,7 @@ function TelaDeErro({ mensagem }: { mensagem: string }) {
   return (
     <div className="erro-inicial">
       <Marca altura={40} />
-      <p>A IVE não respondeu. Ligue o servidor dela e recarregue a página.</p>
+      <p>A iVE não respondeu. Ligue o servidor dela e recarregue a página.</p>
       <pre>
         cd C:\Users\UP\OneDrive\Desktop\.IVE\project-ive{"\n"}
         .\.venv\Scripts\Activate.ps1{"\n"}

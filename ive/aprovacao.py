@@ -163,7 +163,7 @@ def perguntar_no_terminal(pedido: Pedido) -> Decisao:
     if not sys.stdin or not sys.stdin.isatty():
         return Decisao(False, "Sem terminal interativo para pedir aprovação.")
 
-    print(f"\n  ⚠ A IVE quer executar: {pedido.resumo()}")
+    print(f"\n  ⚠ A iVE quer executar: {pedido.resumo()}")
     try:
         resposta = input("    Autorizar? [s/N] ").strip().lower()
     except (EOFError, KeyboardInterrupt):
@@ -196,7 +196,7 @@ def plano_no_terminal(plano: Plano) -> DecisaoPlano:
     if not sys.stdin or not sys.stdin.isatty():
         return DecisaoPlano(False, motivo="Sem terminal interativo para aprovar o plano.")
 
-    print(f"\n  ▸ A IVE entendeu: {plano.entendimento}")
+    print(f"\n  ▸ A iVE entendeu: {plano.entendimento}")
     for p in plano.passos:
         onde = f" em {p.alvo}" if p.alvo else ""
         faixa = f" [{p.faixa}]" if p.faixa else ""
