@@ -294,7 +294,7 @@ export function Caixa({
           }
         }}
         placeholder="Escreva o que precisa, ou / para os comandos"
-        aria-label="Mensagem para a IVE"
+        aria-label="Mensagem para a iVE"
         aria-autocomplete="list"
         aria-controls={opcoes.length > 0 ? lista : undefined}
         aria-activedescendant={opcoes.length > 0 ? `${lista}-${marcado}` : undefined}
@@ -431,8 +431,8 @@ export function Caixa({
           {/* Enquanto a IVE trabalha, o enviar vira o freio. O PARAR nega
               a pergunta pendente e segura o Excel no meio do lote. */}
           {rodando ? (
-            <button className="botao enviar parar" onClick={aoParar} title="Parar a IVE"
-              aria-label="Parar a IVE">
+            <button className="botao enviar parar" onClick={aoParar} title="Parar a iVE"
+              aria-label="Parar a iVE">
               <span className="quadrado" />
             </button>
           ) : (
