@@ -12,6 +12,7 @@ from ..registry import ferramenta
 
 @ferramenta(
     nome="preparar_envios",
+    tabela=True,
     descricao=(
         "Monta a tabela de envios de boletos do mês: cada cliente da planilha "
         "de controle, o boleto achado na pasta, valor, vencimento, e-mail e se "
