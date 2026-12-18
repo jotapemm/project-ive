@@ -6,15 +6,16 @@
  * que a tela chama quando a pessoa clica para escrever, e ele devolve o teclado
  * ao programa de antes (ive/janela.py).
  *
- * A janela tem exatamente o tamanho do que está desenhado: o pedaço
- * transparente de uma janela no Windows também segura o clique, e uma faixa
- * invisível em cima do Excel seria pior que uma visível.
+ * A janela tem exatamente o tamanho do que está desenhado, sem sobra nem para
+ * sombra: o pedaço transparente de uma janela no Windows também segura o
+ * clique, e uma beirada invisível em cima do Excel seria pior que uma visível.
  */
 
 import { BrowserWindow, screen } from "electron";
-import { aVista, fracaoDe, lugar } from "./lugar.mjs";
+import { aVista, lugar, lugarEm, REPOUSO } from "./lugar.mjs";
 
 const PASSO = 16; // ms entre uma posição e outra, arrastando
+const VAZIO = "#00000000";
 
 export class Ilha {
   #op;
@@ -53,6 +54,7 @@ export class Ilha {
       show: false,
       frame: false,
       transparent: true,
+      backgroundColor: VAZIO,
       hasShadow: false,
       resizable: false,
       movable: false,
@@ -70,6 +72,9 @@ export class Ilha {
     this.#janela.on("blur", () => this.#largar());
     this.#janela.on("closed", () => (this.#janela = null));
     this.#janela.webContents.on("render-process-gone", () => this.#janela?.loadURL(this.#op.endereco));
+    // Na primeira carga o Electron esquece que a janela é transparente, e a
+    // ilha aparece dentro de um retângulo escuro. Dizer de novo resolve.
+    this.#janela.webContents.on("dom-ready", () => this.#janela?.setBackgroundColor(VAZIO));
     this.#janela.loadURL(this.#op.endereco);
   }
 
@@ -129,15 +134,20 @@ export class Ilha {
     this.#janela?.setFocusable(false);
   }
 
-  /** Segue o mouse na horizontal. Passou para outro monitor, ela vai junto. */
+  /** Segue o mouse pela tela toda. Passou para outro monitor, ela vai junto. */
   arrastar() {
     if (!this.#janela || this.#arraste) return;
-    const { x, width } = this.#janela.getBounds();
-    const folga = screen.getCursorScreenPoint().x - (x + width / 2);
+    const { x, y, width, height } = this.#janela.getBounds();
+    const pega = screen.getCursorScreenPoint();
+    const dx = pega.x - (x + width / 2);
+    // A distância até o topo dela EM REPOUSO, que é o que se guarda: embaixo
+    // da tela ela cresce para cima, e o topo de agora seria outro.
+    const { descida = 0 } = this.#op.ajustes.valores.lugar;
+    const dy = pega.y - (descida > 0.5 ? y + height - REPOUSO : y);
     this.#arraste = setInterval(() => {
       const mouse = screen.getCursorScreenPoint();
       const monitor = screen.getDisplayNearestPoint(mouse);
-      this.#op.ajustes.valores.lugar = { monitor: monitor.id, fracao: fracaoDe(monitor, mouse.x - folga) };
+      this.#op.ajustes.valores.lugar = lugarEm(monitor, mouse.x - dx, mouse.y - dy);
       this.#arrumar();
     }, PASSO);
   }

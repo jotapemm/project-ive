@@ -20,7 +20,7 @@ export type Casca = {
     tamanho(largura: number, altura: number): void;
     /** Receber o teclado, ou devolver a quem estava com ele. */
     focar(sim: boolean): void;
-    /** Segue o mouse na horizontal, até soltar. */
+    /** Segue o mouse pela tela, até soltar. */
     arrastar(): void;
     soltar(): void;
     menu(): void;

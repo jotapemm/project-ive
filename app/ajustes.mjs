@@ -8,13 +8,16 @@ import { readFileSync, writeFileSync } from "node:fs";
 export const PADRAO = {
   ilha: true,
   atalho: "Control+Alt+I", // Ctrl + Espaço selecionaria a coluna no Excel
-  lugar: { monitor: null, fracao: 0.5 },
+  lugar: { monitor: null, fracao: 0.5, descida: 0 }, // ver lugar.mjs
 };
+
+const fracao = (v) => v >= 0 && v <= 1;
 
 const SERVE = {
   ilha: (v) => typeof v === "boolean",
   atalho: (v) => typeof v === "string" && v.length > 0 && v.length < 60,
-  lugar: (v) => (v?.monitor === null || Number.isFinite(v?.monitor)) && v.fracao >= 0 && v.fracao <= 1,
+  lugar: (v) => (v?.monitor === null || Number.isFinite(v?.monitor))
+    && fracao(v.fracao) && (v.descida === undefined || fracao(v.descida)),
 };
 
 const escolher = (bruto) =>
