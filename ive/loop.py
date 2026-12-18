@@ -23,11 +23,13 @@ import json
 import re
 import threading
 import time
+from datetime import date
 from typing import Any, Callable, Optional
 
 from . import andamento, aprovacao, config, logdb, motores, plano, receitas, registry
 from .motores import Chamada, ErroDeMotor
 from .seguranca import CaminhoRecusado
+from .texto import MESES
 from . import tools  # noqa: F401  (import registra as ferramentas)
 
 # Nome antigo, mantido porque main.py e servidor.py importam por ele.
@@ -53,6 +55,19 @@ PLANO_APROVADO = {
 }
 PLANO_RECUSADO = ("A pessoa não aprovou o plano. Motivo: {motivo}. Não escreva "
                   "nada; ajuste o plano ou pergunte.")
+
+
+DIAS = ("segunda-feira", "terça-feira", "quarta-feira", "quinta-feira",
+        "sexta-feira", "sábado", "domingo")
+
+
+def _hoje() -> date:
+    return date.today()
+
+
+def _por_extenso(d: date) -> str:
+    mes = MESES[d.month - 1].replace("marco", "março")
+    return f"{DIAS[d.weekday()]}, {d.day} de {mes} de {d.year}"
 
 
 class Tarefa:
@@ -118,6 +133,7 @@ class Tarefa:
         # O que a conversa ensina. Quem usa, no fim, é a Sessao.
         self.giros: list[receitas.Giro] = []
         self._falas: list[str] = []          # desde o último plano aprovado
+        self._dia = ""  # o último dia que contei ao modelo
         self._lembradas: set[str] = set()    # receita não se repete na conversa
 
     # --- um turno --------------------------------------------------------
@@ -134,6 +150,11 @@ class Tarefa:
             self.giros[-1].reclamou = True
         self._falas.append(texto)
         texto = self._com_lembranca(texto, execucao_id)
+        # Sem isto o modelo chuta o mês de "esse mês". Vai junto do pedido, e
+        # não no prompt: a janela pode ficar aberta de um dia para o outro.
+        if (dia := _por_extenso(_hoje())) != self._dia:
+            self._dia = dia
+            texto = f"{texto}\n\n[Hoje é {dia}.]"
 
         # O histórico vive enquanto a conversa viver. Acabou a sessão,
         # some da conversa. O que ficou no log ela busca com
@@ -317,7 +338,7 @@ class Tarefa:
         ms = int((time.time() - inicio) * 1000)
         logdb.registrar_chamada(execucao_id, chamada.nome, chamada.entrada,
                                 saida, erro, ms, inteira=registry.eh_tabela(chamada.nome))
-        return chamada, saida, erro is not None
+        return chamada, registry.para_o_modelo(chamada.nome, saida), erro is not None
 
     def _propor(self, entrada: dict, execucao_id: int) -> tuple[dict, Optional[str]]:
         """O modelo propôs um plano. Mostra, pede a decisão, vira (ou não) contrato."""
