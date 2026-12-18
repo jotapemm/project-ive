@@ -59,7 +59,7 @@ test("o palco não se mexe quando ela cresce ou encolhe: só o desenho muda dent
   }
 });
 
-test("o desenho cai no lugar certo da tela, e cabe inteiro no palco, que cabe no monitor", () => {
+test("o desenho cai no lugar certo da tela, e cabe inteiro no palco", () => {
   for (const monitor of [A, B])
     for (const x of [-9999, 0, 2000, 9999]) for (const y of [-9999, 300, 9999])
       for (const [largura, altura] of [[48, 48], [620, 60], [480, 170], [640, 400]]) {
@@ -68,8 +68,16 @@ test("o desenho cai no lugar certo da tela, e cabe inteiro no palco, que cabe no
         assert.deepEqual([janela.x + desenho.x, janela.y + desenho.y], [certo.x, certo.y]);
         assert.ok(desenho.x >= 0 && desenho.y >= 0);
         assert.ok(desenho.x + desenho.width <= janela.width && desenho.y + desenho.height <= janela.height);
-        assert.ok(dentro(janela, monitor));
       }
+});
+
+test("arrastada de ponta a ponta, ela quieta não pula dentro da janela", () => {
+  const vistos = new Set();
+  for (let x = -50; x <= 1970; x += 101) for (let y = -50; y <= 1090; y += 57) {
+    const { desenho } = noPalco(lugarEm(A, x, y), { largura: REPOUSO, altura: REPOUSO });
+    vistos.add(`${desenho.x},${desenho.y}`);
+  }
+  assert.equal(vistos.size, 1, [...vistos].join(" "));
 });
 
 test("durante a animação vale a soma dos dois tamanhos", () => {
