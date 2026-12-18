@@ -177,11 +177,11 @@ def test_modo_desconhecido_vale_como_recusa(roteiro, rascunho_falso):
 
 
 def test_plano_invalido_volta_como_erro_ao_modelo(roteiro):
-    ruim = {**PLANO_F, "passos": [{**PLANO_F["passos"][0], "ferramenta": "enviar_email"}]}
+    ruim = {**PLANO_F, "passos": [{**PLANO_F["passos"][0], "ferramenta": "apagar_arquivo"}]}
     m = roteiro(chamadas(("propor_plano", ruim)), texto("corrigindo"))
     assert loop.Tarefa().turno("marca")["resposta"] == "corrigindo"
     r = resultados(m)[0]
-    assert r["is_error"] is True and "enviar_email" in r["content"]
+    assert r["is_error"] is True and "apagar_arquivo" in r["content"]
 
 
 def test_plano_sem_passos_nao_pede_aprovacao(roteiro):

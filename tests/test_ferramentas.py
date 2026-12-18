@@ -117,7 +117,7 @@ def test_listar_arquivos_enxerga_a_planilha():
 # DECISÃO consciente, não um detalhe de implementação: toda escrita passa
 # pelo portão de aprovação, e a interface escolhe o que fica liberado sem
 # perguntar (ver ESCRITAS_LIBERADAS em ui/src/api.ts).
-ESCRITAS_CONHECIDAS = {"tocar_musica", "escrever_celulas"}
+ESCRITAS_CONHECIDAS = {"tocar_musica", "escrever_celulas", "enviar_emails"}
 
 def test_so_essas_ferramentas_escrevem():
     achadas = {n for n in registry.listar() if registry.eh_escrita(n)}
@@ -159,7 +159,7 @@ def test_descricao_avisa_o_modelo_do_efeito():
 
 def test_ferramenta_fora_do_cardapio_e_bloqueada():
     with pytest.raises(registry.FerramentaDesconhecida):
-        registry.executar("enviar_email", {"para": "alguem@exemplo.com"})
+        registry.executar("apagar_arquivo", {"para": "alguem@exemplo.com"})
 
 
 # --- excel ao vivo -----------------------------------------------------

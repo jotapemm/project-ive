@@ -63,7 +63,7 @@ def test_especificacao_e_estrita():
 def test_especificacao_so_oferece_ferramentas_que_existem():
     spec = plano.especificacao()
     enum = spec["input_schema"]["properties"]["passos"]["items"]["properties"]["ferramenta"]["enum"]
-    assert "escrever_celulas" in enum and "enviar_email" not in enum
+    assert "escrever_celulas" in enum and "apagar_arquivo" not in enum
 
 
 # --- lendo o plano -----------------------------------------------------
@@ -78,7 +78,7 @@ def test_plano_vira_dicionario():
 
 
 @pytest.mark.parametrize("passo", [
-    {"ferramenta": "enviar_email", "alvo": "", "faixa": ""},
+    {"ferramenta": "apagar_arquivo", "alvo": "", "faixa": ""},
     {"ferramenta": "escrever_celulas", "alvo": "", "faixa": ""},
     {"ferramenta": "escrever_celulas", "alvo": "../segredo.xlsx", "faixa": ""},
     {"ferramenta": "escrever_celulas", "alvo": "clientes_agosto.xlsx", "faixa": "F:F"},
@@ -97,8 +97,8 @@ def test_categoria_de_limite_desconhecida_recusada():
 
 def test_erro_de_plano_diz_o_que_corrigir():
     with pytest.raises(plano.ErroDePlano) as e:
-        plano.ler_plano(_plano_com({"ferramenta": "enviar_email", "alvo": "", "faixa": ""}))
-    assert "enviar_email" in str(e.value)
+        plano.ler_plano(_plano_com({"ferramenta": "apagar_arquivo", "alvo": "", "faixa": ""}))
+    assert "apagar_arquivo" in str(e.value)
 
 
 # --- faixa de células --------------------------------------------------

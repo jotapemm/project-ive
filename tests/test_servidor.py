@@ -56,7 +56,7 @@ def test_ferramenta_direta_acha_os_problemas_plantados(cliente):
 # --- o cardápio continua sendo o limite físico, também por HTTP --------
 
 def test_ferramenta_fora_do_cardapio_da_404(cliente):
-    r = cliente.post("/ferramentas/enviar_email",
+    r = cliente.post("/ferramentas/apagar_arquivo",
                      json={"para": "alguem@exemplo.com"})
     assert r.status_code == 404
 
