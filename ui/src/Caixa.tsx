@@ -14,18 +14,10 @@ import { ACEITOS, escolherDaPasta, MAXIMO } from "./anexos";
 import { arquivosPara, comandosPara, lerComando, type Comando } from "./comandos";
 import { Menu } from "./Menu";
 import { soltarOnda } from "./mar";
+import { olharPara } from "./cara";
 import { MODOS } from "./Plano";
+import { Traco } from "./Traco";
 import "./caixa.css";
-
-/** Ícone de traço. Todos na mesma grade e espessura, para parecerem família. */
-function Traco({ d, className }: { d: string; className?: string }) {
-  return (
-    <svg className={className} width="16" height="16" viewBox="0 0 24 24" fill="none"
-      stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      <path d={d} />
-    </svg>
-  );
-}
 
 const MAIS = "M12 5v14M5 12h14";
 const CLIPE = "M21.4 11 12.2 20.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.9l8.4-8.4";
@@ -198,10 +190,12 @@ export function Caixa({
     setRecado(partes.join(" "));
   }
 
-  /** Um anel no fundo, mais ou menos onde a letra caiu. Exatidão não faz falta. */
+  /** Um anel no fundo e o olhar dela, mais ou menos onde a letra caiu. */
   function anel(el: HTMLTextAreaElement) {
     const r = el.getBoundingClientRect();
-    soltarOnda(r.left + ((el.selectionStart * 7) % Math.max(r.width, 1)), r.top + r.height / 2);
+    const x = r.left + ((el.selectionStart * 7) % Math.max(r.width, 1)), y = r.top + r.height / 2;
+    soltarOnda(x, y);
+    olharPara(x, y);
   }
 
   const fecharMenu = (volta: React.RefObject<HTMLButtonElement | null>) => (voltar: boolean) => {
