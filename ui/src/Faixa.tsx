@@ -191,6 +191,7 @@ export function Faixa({ casca }: { casca: Casca }) {
   function passar(dentro: boolean) {
     clearTimeout(saindo.current);
     if (dentro) setPerto(true);
+    else if (puxada.current) return; // o mouse corre na frente dela, arrastando
     else saindo.current = window.setTimeout(() => setPerto(false), SAIR);
   }
 
@@ -227,23 +228,30 @@ export function Faixa({ casca }: { casca: Casca }) {
     if (puxada.current?.andando) casca.ilha.soltar();
     puxada.current = null;
     setArrastando(false);
+    passar(!!pilula.current?.matches(":hover"));
   }
-  const arrasto = {
-    onPointerDown: (e: React.PointerEvent) => {
-      if (e.button !== 0 || (e.target as Element).closest("button, input")) return;
-      puxada.current = { x: e.screenX, y: e.screenY, andando: false };
-      e.currentTarget.setPointerCapture(e.pointerId);
-    },
-    onPointerMove: (e: React.PointerEvent) => {
-      const p = puxada.current;
-      if (!p || p.andando || Math.hypot(e.screenX - p.x, e.screenY - p.y) < ARRASTAR) return;
-      p.andando = true;
-      setArrastando(true);
-      casca.ilha.arrastar();
-    },
-    onPointerUp: soltar,
-    onPointerCancel: soltar,
+  // Só o começo é na ilha. O resto se ouve na janela inteira: encostada na
+  // borda, ela para e o mouse segue, e soltar fora dela também é soltar.
+  const puxar = (e: React.PointerEvent) => {
+    if (e.button !== 0 || (e.target as Element).closest("button, input")) return;
+    puxada.current = { x: e.screenX, y: e.screenY, andando: false };
   };
+  const ouvirMouse = useRef((_: PointerEvent) => {});
+  ouvirMouse.current = (e) => {
+    const p = puxada.current;
+    if (!p) return;
+    if (e.type !== "pointermove" || e.buttons === 0) return soltar();
+    if (p.andando || Math.hypot(e.screenX - p.x, e.screenY - p.y) < ARRASTAR) return;
+    p.andando = true;
+    setArrastando(true);
+    casca.ilha.arrastar();
+  };
+  useEffect(() => {
+    const ouvir = (e: PointerEvent) => ouvirMouse.current(e);
+    const sinais = ["pointermove", "pointerup", "pointercancel"] as const;
+    sinais.forEach((n) => window.addEventListener(n, ouvir));
+    return () => sinais.forEach((n) => window.removeEventListener(n, ouvir));
+  }, []);
 
   const abrir = (
     <button className="icone" onClick={() => casca.janela.mostrar()} aria-label="Abrir a janela da IVE" title="Abrir a janela">
@@ -268,7 +276,7 @@ export function Faixa({ casca }: { casca: Casca }) {
       onKeyDown={(e) => {
         if (e.key === "Escape") largar();
       }}
-      {...arrasto}
+      onPointerDown={puxar}
     >
       {/* O que acabou de sair de cena, sumindo. Quem põe e tira é o elastico.ts. */}
       <div className="sombra" ref={sombra} aria-hidden />
