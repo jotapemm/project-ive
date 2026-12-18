@@ -6,12 +6,11 @@ só se procura. Não há modelo no meio da busca: é conta de palavra, de graça
 e vale igual com o motor local e com o da nuvem.
 """
 
-import re
 from datetime import date
 
 from .. import logdb
 from ..registry import ferramenta
-from ..texto import MESES, palavras as _palavras, simples as _simples
+from ..texto import ler_mes as _ler_mes, palavras as _palavras, simples as _simples
 
 # Cinco achados com estes cortes dão menos de 8 mil letras, umas 2500 fichas:
 # cabe na janela do modelo local junto com o cardápio e a conversa.
@@ -21,18 +20,6 @@ CORTE_PEDIDO, CORTE_RESPOSTA, CORTE_TRECHO = 250, 600, 300
 # O que uma busca antiga devolveu, ou a receita usada, é cópia de outra
 # conversa: contar isso faria a busca achar a si mesma.
 _COPIAS = ("consultar_historico", "(receita)")
-
-
-def _ler_mes(mes: str) -> tuple[str, str]:
-    """(ano, mês). O ano sai vazio quando não foi dito: vale qualquer um."""
-    limpo = _simples(mes).strip()
-    ano = re.search(r"\b(20\d\d)\b", limpo)
-    nome = next((i for i, m in enumerate(MESES, 1) if m in limpo), None)
-    numero = re.search(r"\b(\d{1,2})\b", limpo)
-    n = nome or (int(numero[1]) if numero else 0)
-    if not 1 <= n <= 12:
-        raise ValueError(f"Não entendi o mês '{mes}'. Use AAAA-MM, ex: '2026-08'.")
-    return (ano[1] if ano else ""), f"{n:02d}"
 
 
 def _cortar(texto: str | None, limite: int) -> str:
