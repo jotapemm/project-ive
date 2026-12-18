@@ -36,6 +36,7 @@ from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel
 
 from . import aprovacao, config, fala, logdb, motores, registry, sessao, voz
+from .cracha import Cracha
 from .loop import rodar
 from .motores import ErroDeMotor, local
 from .seguranca import CaminhoRecusado
@@ -60,6 +61,8 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+# Por último, para ser a de fora: quem não tem crachá não chega nem no CORS.
+app.add_middleware(Cracha)
 
 
 class Pedido(BaseModel):
@@ -196,6 +199,12 @@ def criar_sessao(p: NovaSessao) -> dict:
     except ErroDeMotor as e:
         raise HTTPException(503, str(e))
     return {"id": s.id}
+
+
+@app.get("/sessoes")
+def listar_sessoes() -> list[dict]:
+    """As conversas abertas e o estado de cada uma. O app olha antes de sair."""
+    return sessao.abertas()
 
 
 @app.post("/sessoes/{sid}/mensagens", status_code=202)
