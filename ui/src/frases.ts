@@ -8,6 +8,9 @@
  * para a voz selecionada — nada de rodízio, nada de frase surpresa.
  */
 
+import type { Pergunta } from "./api";
+import type { Expressao } from "./cara";
+
 /**
  * Chave = nome do modelo.
  *
@@ -31,6 +34,36 @@ export const GENERICA =
 /** A frase de apresentação da voz — sempre a mesma, por escolha. */
 export function amostra(voz: string): string {
   return APRESENTACAO[voz] ?? GENERICA;
+}
+
+/* --- em que pé ela está ------------------------------------------------ */
+
+/** O que aparece ao lado do rosto. Vazio = nada a dizer. */
+export const ESTADO: Record<Expressao, string> = {
+  pronta: "",
+  falando: "",
+  ouvindo: "Ouvindo",
+  pensando: "Pensando",
+  focada: "Trabalhando",
+  tuavez: "Sua vez",
+  seria: "Parei: isso não estava no plano",
+  preocupada: "Não deu certo",
+  feliz: "Prontinho",
+  piscadinha: "Deixa comigo",
+  cochilando: "É só chamar",
+};
+
+/**
+ * O que ela FALA, na conversa por voz, quando para e espera a pessoa. Sempre
+ * manda olhar a tela: falar "sim" não aprova nada.
+ */
+export function falaDaPergunta(categoria: Pergunta["categoria"], entendimento = ""): string {
+  switch (categoria) {
+    case "plano": return `Montei um plano. ${entendimento} Dá uma olhada na tela e aprova se estiver certo.`;
+    case "passo": return "Posso dar o próximo passo? Responde na tela.";
+    case "fora_do_plano": return "Parei. Isso não estava no plano. Olha na tela antes de eu seguir.";
+    case "mundo": return "Preciso do seu sim para isso. Responde na tela.";
+  }
 }
 
 /* --- boas-vindas ------------------------------------------------------ */
