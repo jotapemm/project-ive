@@ -215,6 +215,13 @@ modelo local (Ollama), Excel, Outlook clássico, pastas das rotinas, microfone e
 está ligada, desligada ou com problema, e diz em uma frase o que fazer. Verificar nunca abre
 programa nem lê conteúdo. O novo Outlook aparece como "precisa do Outlook clássico".
 
+**VoiceStudio** (github.com/debpalash/voicestudio) entra aqui, como uma conexão opcional. É
+um programa à parte, que roda no computador e tem API local: com ele aberto, a voz dele
+aparece nos Ajustes; fechado, vale a voz que já vem com a IVE. Antes de ligar os dois, duas
+conferências: a velocidade num PC sem placa de vídeo, e uma voz com licença comercial, porque
+a que vem por padrão (OmniVoice, CC-BY-NC) não pode ser usada para vender. Ele não vai junto
+no instalador: o código é AGPL-3.0.
+
 ## O visual
 
 Os valores vêm do esboço: fundo `#050509`, painéis `#0b0b12`, texto `#f2f2f7`, secundário
@@ -256,7 +263,7 @@ Cada etapa é um plano e um PR, e deixa o app funcionando.
 2. **A cara nova:** identidade da iPEX, o rosto, a voz na sessão e o feminino.
 3. **A ilha.** A partir daqui dá para demonstrar.
 4. **O painel:** eventos novos, plano vivo, Tabela, Terminal, Mapa e conversas antigas.
-5. **Conexões e perfil.**
+5. **Conexões e perfil**, com o VoiceStudio como voz opcional.
 6. **O instalador:** Python junto, dados da pessoa fora da pasta do programa e conferência do
    Ollama na primeira abertura. Sem assinatura digital paga, o Windows avisa que o programa é
    desconhecido; isso se decide antes de entregar a um cliente.
