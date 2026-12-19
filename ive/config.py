@@ -93,9 +93,9 @@ MAX_ANEXO_MB = int(os.getenv("IVE_MAX_ANEXO_MB", "25"))
 
 # --- Modo conversa (ive/conversa.py) ----------------------------------
 # Quanta certeza o porteiro precisa para mandar um pedido para a conversa
-# (sem ferramentas). Medido com validação cruzada nos 245 exemplos:
-#   0.5  3 de 173 tarefas caíam na conversa por engano
-#   0.6  1 de 173, e reconhece metade das conversas
+# (sem ferramentas). Medido com validação cruzada nos 270 exemplos:
+#   0.5  2 de 198 tarefas caíam na conversa por engano
+#   0.6  1 de 198, e reconhece 4 em cada 10 conversas
 #   0.65 nenhuma, mas reconhece só um terço
 # Na dúvida é tarefa: conversa perdida custa token, tarefa perdida tira as mãos.
 CONVERSA_CERTEZA = float(os.getenv("IVE_CONVERSA_CERTEZA", "0.6"))
