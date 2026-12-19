@@ -62,6 +62,16 @@ Fechar a janela deixa a IVE na bandeja e na ilha; para encerrar, botão direito 
 Mudou algo em `ui/`? Rode o `build` de novo. Como a casca funciona está em
 [`app/principal.mjs`](app/principal.mjs).
 
+**Para mostrar a alguém**, use a demonstração: um escritório inventado, com conversas,
+memória e rotinas separadas das de verdade.
+
+```powershell
+npm run atalho-demonstracao --prefix app    # cria o atalho "iVE demonstracao"
+```
+
+O roteiro de 5 minutos está em [`docs/demonstracao.md`](docs/demonstracao.md), e o que
+monta o escritório, em [`ive/demonstracao.py`](ive/demonstracao.py).
+
 **No navegador**, para desenvolver — dois terminais:
 
 ```powershell
@@ -580,6 +590,7 @@ existe um modo que aprove sozinho, e é de propósito.
 │   ├── src/Ondas.tsx        o fundo da chegada
 │   └── testes/              a lógica da tela — npm test --prefix ui
 ├── dados/                   ⚠️ único lugar que o agente enxerga
+├── demonstracao/            o escritório fictício (fora do git; ele se refaz)
 ├── logs/                    banco de auditoria (fora do git)
 ├── memoria/                 o que a IVE aprendeu (fora do git)
 └── tests/                   os testes, nenhum gasta API
