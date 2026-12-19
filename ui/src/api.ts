@@ -40,6 +40,8 @@ export type Saude = {
   modelo_local: string;
   tem_chave: boolean;
   pasta_dados: string;
+  /** Aberta com o escritório fictício: nada do que aparece é de alguém. */
+  demonstracao: boolean;
   ferramentas: string[];
   max_iteracoes: number;
 

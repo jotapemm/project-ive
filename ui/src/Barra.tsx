@@ -62,6 +62,7 @@ export function Barra({
     <aside className={`barra ${recolhida ? "recolhida" : ""}`}>
       <header>
         <Marca altura={24} />
+        {saude?.demonstracao && <span className="demonstracao">demonstração</span>}
         <button
           className="botao-barra"
           onClick={() => {
