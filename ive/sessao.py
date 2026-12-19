@@ -70,7 +70,7 @@ COM_ANEXOS = "Arquivos que anexei nesta mensagem (na pasta de dados):"
 def sem_anexos(pedido: str) -> str:
     """O pedido como a pessoa escreveu, sem os arquivos que foram na frente."""
     if pedido.startswith(COM_ANEXOS):
-        return pedido.partition("\n\n")[2]
+        pedido = pedido.partition("\n\n")[2]
     return modo_conversa.sem_anexos(pedido)
 
 
@@ -177,8 +177,7 @@ class Sessao:
 
     # --- a pessoa fala ---------------------------------------------------
 
-    def mandar(self, texto: str, conversa: bool = False) -> None:
-        """conversa=True: o botão "Só conversa" está ligado. Senão, o porteiro decide."""
+    def mandar(self, texto: str) -> None:
         with self._cond:
             if self._estado == "encerrada":
                 raise SessaoOcupada("A sessão foi encerrada. Abra outra.")
@@ -199,36 +198,37 @@ class Sessao:
             # que fecharia a conexão na hora.
             self._mudar_estado("rodando")
 
-        self._thread = threading.Thread(target=self._rodar,
-                                        args=(texto, anexos, conversa),
+        self._thread = threading.Thread(target=self._rodar, args=(texto, anexos),
                                         name=f"sessao-{self.id}", daemon=True)
         self._thread.start()
 
     @staticmethod
-    def _montar(texto: str, anexos: list[str], forcado: bool) -> tuple[str, bool]:
+    def _montar(texto: str, anexos: list[str]) -> tuple[str, bool]:
         """
         (o pedido como vai pro modelo, é conversa?). Roda na thread da
         tarefa: ler PDF e acordar o porteiro levam tempo, e o cadeado da
         sessão não pode ficar preso nisso.
         """
-        conversa = modo_conversa.decidir(texto, forcado)
+        conversa = modo_conversa.decidir(texto)
         if conversa and anexos:
-            # Sem ferramenta a IVE não abre arquivo: o texto vai junto.
+            # Sem ferramenta a iVE não abre arquivo: o texto vai junto.
             lido = modo_conversa.com_anexos(texto, anexos)
             if lido is not None:
                 return lido, True
-            # Planilha não dá pra ler assim. Se foi o porteiro que achou
-            # que era conversa, vira tarefa: sem as mãos a IVE não veria o
-            # arquivo. Se foi a PESSOA que pediu conversa, vale a escolha dela.
-            conversa = forcado
-        if anexos:
-            lista = "\n".join(f"- {c}" for c in anexos)
+            # Planilha não dá pra ler assim: vira tarefa, porque sem as mãos
+            # a iVE não veria o arquivo.
+        textos = [c for c in anexos if c.lower().endswith(".txt")]
+        if textos:
+            texto = modo_conversa.com_anexos(texto, textos)
+        outros = [c for c in anexos if c not in textos]
+        if outros:
+            lista = "\n".join(f"- {c}" for c in outros)
             texto = f"{COM_ANEXOS}\n{lista}\n\n{texto}"
-        return texto, conversa
+        return texto, conversa and not anexos
 
-    def _rodar(self, texto: str, anexos: list[str], forcado: bool) -> None:
+    def _rodar(self, texto: str, anexos: list[str]) -> None:
         try:
-            pedido, conversa = self._montar(texto, anexos, forcado)
+            pedido, conversa = self._montar(texto, anexos)
             resultado = self._tarefa.turno(pedido, conversa=conversa)
             self._emitir({"tipo": "resposta", "resultado": resultado})
         except ErroDeMotor as e:
