@@ -194,3 +194,78 @@ ve o cnpj,extrair_cnpj_do_pdf
 encontra o cnpj na nota,extrair_cnpj_do_pdf
 lista os cnpj do pdf,extrair_cnpj_do_pdf
 qual o cnpj do emissor,extrair_cnpj_do_pdf
+o que e o simples nacional,pergunta
+qual a diferenca entre mei e microempresa,pergunta
+como funciona o das,pergunta
+quando vence a declaracao do imposto de renda,pergunta
+o que e lucro presumido,pergunta
+me explica o que e pro labore,pergunta
+qual a diferenca entre cpf e cnpj,pergunta
+o que significa competencia na contabilidade,pergunta
+como se calcula o inss do autonomo,pergunta
+o que e nota fiscal de servico,pergunta
+pra que serve o fgts,pergunta
+o que e regime de caixa e regime de competencia,pergunta
+como funciona o decimo terceiro,pergunta
+o que e uma holding,pergunta
+me fala sobre a reforma tributaria,pergunta
+qual a diferenca entre boleto e pix,pergunta
+o que e conciliacao bancaria,pergunta
+por que a empresa paga icms,pergunta
+como se abre uma empresa,pergunta
+o que e um balanco patrimonial,pergunta
+me explica como funcionam juros compostos,pergunta
+vale a pena abrir um mei?,pergunta
+qual o melhor jeito de organizar as notas do mes,pergunta
+o que e procv no excel,pergunta
+como faz uma tabela dinamica,pergunta
+resume essa conversa,interpretar
+o que o cliente pediu nessa conversa,interpretar
+interpreta esse email pra mim,interpretar
+le essa conversa e me diz o que ficou pendente,interpretar
+resume esse whatsapp,interpretar
+quais prazos aparecem nessa conversa,interpretar
+o que foi combinado nessa troca de mensagens,interpretar
+me diz os pontos principais desse email,interpretar
+o cliente reclamou de que nessa conversa?,interpretar
+faz um resumo dessa reuniao,interpretar
+quem pediu o que nessa conversa,interpretar
+tira os fatos dessa conversa,interpretar
+tem algum prazo nesse email?,interpretar
+interpreta essa transcricao,interpretar
+o que ele quis dizer com essa mensagem,interpretar
+resume a conversa com o cliente que eu anexei,interpretar
+o que ficou decidido nessa conversa,interpretar
+me explica esse email que o cliente mandou,interpretar
+lista as pendencias dessa conversa,interpretar
+qual o assunto dessa conversa,interpretar
+pelo que ele escreveu o cliente ta satisfeito?,interpretar
+analisa essa conversa e me fala o que fazer,interpretar
+"segue a conversa do whatsapp, o que ele quer",interpretar
+transcricao do audio do cliente: o que ele pediu,interpretar
+resume isso aqui,interpretar
+prepara a compensação de dezembro,preparar_envios
+Prepara os envios de compensacao de dezembro,preparar_envios
+prepara os envios de novembro,preparar_envios
+confere os envios do mes,preparar_envios
+monta a tabela de envios de dezembro,preparar_envios
+quem ta pronto pra receber o boleto esse mes,preparar_envios
+quais clientes estao sem boleto em dezembro,preparar_envios
+quem nao tem email cadastrado nos envios,preparar_envios
+confere os boletos de dezembro com a planilha,preparar_envios
+lista os envios de compensacao,preparar_envios
+quais boletos estao com valor diferente,preparar_envios
+ve se os boletos do mes batem com o controle,preparar_envios
+faz a conferencia dos honorarios de dezembro,preparar_envios
+prepara a compensacao,preparar_envios
+o que falta pra enviar os boletos de dezembro,preparar_envios
+tem boleto repetido esse mes,preparar_envios
+tem algum cliente com vencimento diferente,preparar_envios
+roda a compensacao de janeiro,preparar_envios
+deixa pronto os envios de marco,preparar_envios
+prepara os honorarios de outubro pra mim,preparar_envios
+quantos clientes estao prontos pra envio,preparar_envios
+quem paga por pix na compensacao,preparar_envios
+confere a rotina de compensacao,preparar_envios
+prepara a cobranca do mes,preparar_envios
+gera a tabela dos boletos de dezembro,preparar_envios

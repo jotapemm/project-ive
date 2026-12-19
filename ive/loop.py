@@ -26,7 +26,8 @@ import time
 from datetime import date
 from typing import Any, Callable, Optional
 
-from . import andamento, aprovacao, config, logdb, motores, plano, receitas, registry
+from . import (andamento, aprovacao, config, conversa as modo_conversa, logdb,
+               motores, plano, receitas, registry)
 from .motores import Chamada, ErroDeMotor
 from .seguranca import CaminhoRecusado
 from .texto import MESES
@@ -53,6 +54,12 @@ PLANO_APROVADO = {
     "passo_a_passo": ("Plano aprovado no modo passo a passo. Cada passo será "
                       "confirmado pela pessoa quando você chegar nele."),
 }
+# O que volta pro modelo se ele pedir ferramenta num turno de conversa.
+# Não deveria acontecer — o motor trava o cardápio —, mas quem garante o
+# limite é o loop, e não a boa vontade do motor.
+SO_CONVERSA = ("Este turno é só conversa: nenhuma ferramenta roda. Responda em "
+               "texto; se precisar ler ou fazer algo, diga à pessoa.")
+
 PLANO_RECUSADO = ("A pessoa não aprovou o plano. Motivo: {motivo}. Não escreva "
                   "nada; ajuste o plano ou pergunte.")
 
@@ -138,7 +145,12 @@ class Tarefa:
 
     # --- um turno --------------------------------------------------------
 
-    def turno(self, texto: str) -> dict:
+    def turno(self, texto: str, conversa: bool = False) -> dict:
+        """
+        Uma fala da pessoa. conversa=True: o modelo responde sem ferramenta
+        nenhuma (ver ive/conversa.py). Quem decide é quem chama: a sessão e o
+        rodar() perguntam ao porteiro.
+        """
         cerebro = self._cerebro
         logdb.inicializar()
         execucao_id = logdb.abrir_execucao(texto, self.usuario,
@@ -148,8 +160,12 @@ class Tarefa:
         # depois, e só para o modelo.
         if self.giros and receitas.eh_reclamacao(texto):
             self.giros[-1].reclamou = True
-        self._falas.append(texto)
-        texto = self._com_lembranca(texto, execucao_id)
+        if conversa:
+            # Conversa não entra em receita: nem como pedido, nem buscando uma.
+            texto = modo_conversa.AVISO + texto
+        else:
+            self._falas.append(texto)
+            texto = self._com_lembranca(texto, execucao_id)
         # Sem isto o modelo chuta o mês de "esse mês". Vai junto do pedido, e
         # não no prompt: a janela pode ficar aberta de um dia para o outro.
         if (dia := _por_extenso(_hoje())) != self._dia:
@@ -185,7 +201,7 @@ class Tarefa:
                                   contas["tokens_out"], status,
                                   contas["cache_criacao"], contas["cache_leitura"])
             return {"resposta": resposta, "execucao_id": execucao_id,
-                    "passos": passos, "status": status,
+                    "passos": passos, "status": status, "conversa": conversa,
                     "motor": cerebro.descricao, **contas}
 
         try:
@@ -193,7 +209,7 @@ class Tarefa:
                 if self._parar.is_set():
                     return encerrar(PAREI, "parado")
 
-                r = cerebro.conversar(historico, cardapio)
+                r = cerebro.conversar(historico, cardapio, so_texto=conversa)
                 for campo in contas:
                     contas[campo] += getattr(r, campo)
 
@@ -245,6 +261,13 @@ class Tarefa:
                                                 {"erro": PARADO_ANTES},
                                                 PARADO_ANTES, 0)
                         resultados.append((chamada, {"erro": PARADO_ANTES}, True))
+                        continue
+
+                    if conversa:
+                        logdb.registrar_chamada(execucao_id, chamada.nome,
+                                                chamada.entrada,
+                                                {"erro": SO_CONVERSA}, SO_CONVERSA, 0)
+                        resultados.append((chamada, {"erro": SO_CONVERSA}, True))
                         continue
 
                     passos += 1
@@ -441,4 +464,5 @@ def rodar(pedido: str, usuario: str = "local",
     tem que ser: esquecer o argumento não pode virar permissão.
     """
     return Tarefa(usuario=usuario, motor=motor, modelo=modelo, portao=portao,
-                  decidir_plano=decidir_plano, ao_vivo=ao_vivo).turno(pedido)
+                  decidir_plano=decidir_plano, ao_vivo=ao_vivo).turno(
+        pedido, conversa=modo_conversa.decidir(pedido))

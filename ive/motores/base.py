@@ -55,8 +55,12 @@ class Motor(Protocol):
     def anotar_pedido(self, historico: list, texto: str) -> None:
         """A pessoa falou de novo, na mesma conversa (turno 2 em diante)."""
 
-    def conversar(self, historico: list, ferramentas: list[dict]) -> Resposta:
-        """Uma ida ao modelo."""
+    def conversar(self, historico: list, ferramentas: list[dict],
+                  so_texto: bool = False) -> Resposta:
+        """
+        Uma ida ao modelo. so_texto=True: o modelo NÃO pode pedir ferramenta
+        neste turno (modo conversa). Cada motor garante isso do jeito dele.
+        """
 
     def anotar_resposta(self, historico: list, resposta: Resposta) -> None:
         """Anexa o turno do assistente."""

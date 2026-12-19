@@ -13,13 +13,15 @@ Ele diz O QUÊ, não COM QUÊ: sabe que "toca the beach" é música, mas não
 extrai "the beach". Extrair argumento continua sendo trabalho do modelo
 de linguagem, ou de uma regra simples quando o formato for previsível.
 
-Ainda NÃO está ligado no loop. Treinar: python -m ive.porteiro.treinar
+Ligado em um lugar só, por enquanto: decidir se um pedido é conversa
+(ive/conversa.py). Treinar: python -m ive.porteiro.treinar
 """
 
 from functools import lru_cache
 from pathlib import Path
 
 _MODELO = Path(__file__).resolve().parent / "modelo.joblib"
+_EXEMPLOS = _MODELO.with_name("exemplos.csv")
 
 
 class PorteiroNaoTreinado(Exception):
@@ -43,7 +45,21 @@ def _modelo():
             "O porteiro ainda não foi treinado. Rode, na pasta do projeto:\n"
             "  python -m ive.porteiro.treinar"
         )
+    # O modelo não vai pro git, e os exemplos vão: um `git pull` traz intenção
+    # nova e deixa aqui um porteiro que não a conhece. Ele erraria com
+    # convicção — melhor ficar quieto, e o pedido segue como tarefa.
+    if _EXEMPLOS.stat().st_mtime > _MODELO.stat().st_mtime:
+        raise PorteiroNaoTreinado(
+            "Os exemplos do porteiro mudaram depois do treino. Rode de novo:\n"
+            "  python -m ive.porteiro.treinar"
+        )
     return joblib.load(_MODELO)
+
+
+def chances(texto: str) -> dict[str, float]:
+    """A chance de cada intenção. Serve para somar várias: "é alguma conversa?"."""
+    modelo = _modelo()
+    return {str(c): float(p) for c, p in zip(modelo.classes_, modelo.predict_proba([texto])[0])}
 
 
 def classificar(texto: str) -> tuple[str, float]:

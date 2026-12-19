@@ -517,6 +517,7 @@ function Balao({
           {m.meta.motor} · {m.meta.status} · {m.meta.passos} chamada(s) ·{" "}
           {m.meta.tokens_in}↑ {m.meta.tokens_out}↓
           {m.meta.cache_leitura > 0 && ` · ${m.meta.cache_leitura} do cache`}
+          {m.meta.conversa && " · só conversa"}
         </span>}
         {m.texto.trim() && (
           <button

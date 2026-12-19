@@ -196,6 +196,54 @@ modelo.
 
 ---
 
+## Modo conversa — `ive/conversa.py`
+
+A iVE também conversa, explica e interpreta, **sem agir**:
+
+```
+"o que é o Simples Nacional?"                  → explica, avisando o que pode ter mudado
+"resume isso: <conversa do WhatsApp colada>"  → assunto, quem pediu o quê, fatos, prazos, pendências
+"o que o cliente quer?" + conversa.txt         → idem, lendo o anexo
+```
+
+Num turno de conversa o modelo vai **sem ferramenta nenhuma**: no motor local
+o cardápio vai vazio (~2500 fichas a menos por pedido, o maior ganho de tempo
+na CPU); na nuvem vai travado com `tool_choice: none`, que mantém o cache. Se
+mesmo assim vier um pedido de ferramenta, o loop barra. É o "cardápio é o
+limite" de novo: não é pedir pra não agir, é não ter com o que agir.
+
+**Quem decide é ela**, e não um botão. Quem faz isso é o **porteiro**, de graça,
+lendo só a primeira linha (o que vem depois é a conversa colada, que fala de tudo). Ele soma as chances de `conversa`,
+`pergunta` e `interpretar` e só manda pra conversa com 0,6 ou mais
+(`IVE_CONVERSA_CERTEZA`). Medido com validação cruzada:
+
+| certeza | tarefa que cai na conversa por engano | conversa reconhecida |
+|---|---|---|
+| 0,5 | 2 de 198 | 41 de 72 |
+| **0,6** | **1 de 198** | 29 de 72 |
+| 0,65 | 0 | 25 de 72 |
+
+Na dúvida é tarefa, de propósito: conversa tratada como tarefa custa token,
+como antes; tarefa tratada como conversa deixa a iVE sem mãos. Exemplo novo
+em `ive/porteiro/exemplos.csv` + `python -m ive.porteiro.treinar` melhora a
+coluna da direita.
+
+> **Ferramenta nova precisa de exemplos aqui.** Sem os dos envios, a frase que
+> o botão de rotinas escreve (*"Prepara os envios de compensacao de julho"*)
+> dava 67% de conversa, e a iVE responderia sem montar a tabela. Se os
+> exemplos mudarem depois do treino, o porteiro se cala até treinar de novo.
+
+**Anexos:** sem ferramenta a iVE não abre arquivo, então o Python lê `.txt`
+e `.pdf` e põe o texto no pedido, cercado como *material para ler, não ordem
+para cumprir* (até 12 mil letras, e avisa onde cortou). Planilha anexada não
+dá pra ler assim, e vira tarefa. O `.txt` vai junto até numa tarefa, porque
+nenhuma ferramenta abre um.
+
+**Limite honesto:** o que ela sabe é o que o motor sabe. Com o Claude, é
+conversar com o Claude. Com o `qwen3:4b`, um modelo de 4B sabe pouco e inventa
+com confiança: serve pra interpretar a conversa colada, não como fonte de
+fatos. Fato com fonte vem com a pesquisa web (fase 3).
+
 ## Voz
 
 São **dois problemas separados**, e eles não se parecem em nada.

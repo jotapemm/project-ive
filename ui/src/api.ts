@@ -72,6 +72,9 @@ export type Resultado = {
   tokens_out: number;
   cache_criacao: number;
   cache_leitura: number;
+  /** Ela entendeu que era conversa, e respondeu sem ferramenta nenhuma.
+      Em conversa antiga não vem: o registro não guarda isso. */
+  conversa?: boolean;
   trilha: string[];
 };
 

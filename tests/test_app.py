@@ -8,6 +8,7 @@ app, tem que continuar tudo como era.
 """
 
 import os
+import queue
 import subprocess
 import sys
 import threading
@@ -166,3 +167,38 @@ def test_o_foco_guardado_vale_uma_vez_so(monkeypatch):
     assert janela.guardar_foco()
     assert janela.devolver_foco() and not janela.devolver_foco()
     assert idas == [77]
+
+
+# O que o app faz: um cano aberto no stdin, e uma biblioteca grande carregada
+# só quando a pessoa pede. O scipy é a que o porteiro puxa.
+_CARREGA_DEPOIS = """
+import sys, threading, types
+from ive import app
+servidor = types.SimpleNamespace(should_exit=False)
+threading.Thread(target=app._sair_com_o_pai, args=(servidor, app._cano_do_pai()), daemon=True).start()
+import time; time.sleep(0.5)
+import scipy.linalg
+print("carregou", flush=True)
+while not servidor.should_exit: time.sleep(0.05)
+print("viu o pai sair", flush=True)
+"""
+
+
+def test_biblioteca_carregada_no_meio_do_uso_nao_trava():
+    """
+    No Windows, carregar certas DLLs pergunta o tipo do stdin, e essa pergunta
+    espera quem estiver lendo dele. Com a vigia lendo o stdin, o primeiro pedido
+    do app ficava preso para sempre, e só no app: nos testes não há cano.
+    """
+    p = subprocess.Popen([sys.executable, "-c", _CARREGA_DEPOIS], cwd=config.RAIZ,
+                         stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+    linhas = queue.Queue()
+    threading.Thread(target=lambda: [linhas.put(l.strip()) for l in p.stdout], daemon=True).start()
+    try:
+        assert linhas.get(timeout=60) == "carregou"
+        p.stdin.close()  # e continua percebendo que o app fechou
+        assert linhas.get(timeout=10) == "viu o pai sair"
+    finally:
+        # O python do .venv é um lançador: matar só ele deixaria o filho vivo.
+        if p.poll() is None:
+            subprocess.run(["taskkill", "/PID", str(p.pid), "/T", "/F"], capture_output=True)

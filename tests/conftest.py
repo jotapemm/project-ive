@@ -79,17 +79,35 @@ class MotorRoteiro(MotorNuvem):
         self._respostas = list(respostas)
         self.vistos: list[list] = []          # o histórico de cada ida
         self.cardapios: list[list] = []       # o cardápio de cada ida
+        self.so_texto: list[bool] = []        # cada ida foi em modo conversa?
 
     @property
     def descricao(self) -> str:
         return "roteiro"
 
-    def conversar(self, historico, ferramentas):
+    def conversar(self, historico, ferramentas, so_texto=False):
         historico_valido(historico)
+        self.so_texto.append(so_texto)
         self.vistos.append(copy.deepcopy(historico))
         self.cardapios.append(ferramentas)
         assert self._respostas, "o loop pediu mais respostas do que o roteiro tem"
         return self._respostas.pop(0)
+
+
+@pytest.fixture(autouse=True)
+def porteiro_desligado(monkeypatch):
+    """
+    Em todo teste o porteiro "não está treinado": todo pedido é tarefa,
+    como era antes do modo conversa. O modelo treinado não vai pro git, e
+    teste que depende do que tem na máquina não é teste. Quem quer o
+    porteiro escreve as chances que ele daria (ver test_conversa.py).
+    """
+    from ive import porteiro
+
+    def nao_treinado(_texto):
+        raise porteiro.PorteiroNaoTreinado("desligado nos testes")
+
+    monkeypatch.setattr(porteiro, "chances", nao_treinado)
 
 
 @pytest.fixture(autouse=True)
