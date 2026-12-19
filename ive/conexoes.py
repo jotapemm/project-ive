@@ -60,7 +60,7 @@ def _excel() -> Resposta:
 
 def _outlook() -> Resposta:
     if _registrado("Outlook.Application"):
-        return LIGADA, "Instalado. Ainda não mexo nele: os rascunhos de e-mail não existem."
+        return LIGADA, "Instalado. Eu deixo os rascunhos lá, e quem envia é você."
     if _outlook_novo():
         return PROBLEMA, "Só achei o Outlook novo. Eu preciso do Outlook clássico."
     return DESLIGADA, "Não achei o Outlook clássico."
