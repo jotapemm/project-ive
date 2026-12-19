@@ -51,11 +51,17 @@ python main.py --historico                            # o que já foi rodado
 **O aplicativo de Windows** (precisa do Node e da instalação acima):
 
 ```powershell
-npm install --prefix ui
-npm run build --prefix ui       # monta a interface
-npm install --prefix app        # baixa o Electron, uns 100 MB
-npm run atalho --prefix app     # cria o atalho "iVE" na área de trabalho
+cd ui
+npm install
+npm run build                   # monta a interface
+cd ..\app
+npm install                     # baixa o Electron, uns 100 MB
+npm run atalho                  # cria o atalho "iVE" na área de trabalho
+cd ..
 ```
+
+> `npm install --prefix ui` falha no npm 10 do Windows: ele procura o
+> `package.json` na raiz. Por isso o `cd`.
 
 Abra pelo atalho, ou com `npm start --prefix app`. Ele liga o Python sozinho.
 Fechar a janela deixa a IVE na bandeja e na ilha; para encerrar, botão direito no ícone e
@@ -80,7 +86,9 @@ uvicorn ive.servidor:app --host 127.0.0.1 --port 8010
 ```
 
 ```powershell
-cd ui && npm install && npm run dev
+cd ui
+npm install
+npm run dev
 ```
 
 Abra <http://localhost:5173>.

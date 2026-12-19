@@ -10,7 +10,7 @@ from types import SimpleNamespace
 import httpx
 import pytest
 
-from ive import motores, registry
+from ive import config, motores, registry
 from ive.motores import ErroDeMotor
 from ive.motores.local import MotorLocal
 from ive.tools import arquivos, planilha  # noqa: F401  (registra o cardápio)
@@ -222,6 +222,9 @@ def test_falha_do_ollama_vira_frase_de_gente(ollama, monkeypatch, resposta, diz)
         if isinstance(resposta, Exception):
             raise resposta
         return resposta
+    # Sem isto o teste procuraria o Ollama de verdade, e só passaria no PC
+    # que estivesse com ele aberto.
+    ollama(config.MODELO_LOCAL)
     m = MotorLocal()
     m._http = httpx.Client(transport=httpx.MockTransport(responder))
     with pytest.raises(ErroDeMotor) as e:
