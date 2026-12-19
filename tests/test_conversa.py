@@ -5,6 +5,7 @@ O porteiro está desligado em todo teste (ver conftest). Quem precisa dele
 aqui escreve as chances que ele daria — o que se testa é o NOSSO uso delas.
 """
 
+from datetime import date
 from types import SimpleNamespace
 
 import pytest
@@ -60,6 +61,45 @@ def test_porteiro_le_so_a_primeira_linha(porteiro_diz):
     assert lidos == ["resume isso:"]
 
 
+def test_pedido_de_rotina_nunca_vira_conversa(tmp_path, monkeypatch):
+    """
+    O porteiro DE VERDADE, treinado aqui com os exemplos do repositório, com a
+    frase que o botão de rotinas escreve na caixa. Já deu 67% de conversa: a
+    iVE ficaria sem mãos justamente para preparar os envios.
+    """
+    import json
+
+    from ive import envios
+    from ive.porteiro import treinar
+    from ive.texto import MESES
+
+    modelo = treinar.montar().fit(*treinar.carregar())
+    monkeypatch.setattr(porteiro, "chances", lambda t: {
+        c: float(p) for c, p in zip(modelo.classes_, modelo.predict_proba([t])[0])})
+    cfg = tmp_path / "envios.json"
+    cfg.write_text(json.dumps({"rotinas": {"compensacao": {}, "honorarios": {}}}), encoding="utf-8")
+    monkeypatch.setattr("ive.config.ENVIOS", cfg)
+    for mes in range(1, 13):
+        monkeypatch.setattr(envios, "hoje", lambda m=mes: date(2026, m, 1))
+        for rotina in envios.cardapio():
+            assert MESES[mes - 1] in rotina["pedido"]
+            assert conversa.decidir(rotina["pedido"]) is False, rotina["pedido"]
+    assert conversa.decidir("o que é o simples nacional?") is True
+
+
+def test_porteiro_com_exemplos_mais_novos_que_o_treino_se_cala(tmp_path, monkeypatch):
+    import os
+
+    exemplos, modelo = tmp_path / "exemplos.csv", tmp_path / "modelo.joblib"
+    exemplos.write_text("x"), modelo.write_bytes(b"velho")
+    os.utime(modelo, (1, 1))
+    monkeypatch.setattr(porteiro, "_EXEMPLOS", exemplos)
+    monkeypatch.setattr(porteiro, "_MODELO", modelo)
+    porteiro._modelo.cache_clear()
+    with pytest.raises(porteiro.PorteiroNaoTreinado, match="mudaram"):
+        porteiro.classificar("oi")
+
+
 # --- o loop --------------------------------------------------------------
 
 def test_turno_de_conversa_vai_sem_ferramenta(roteiro):
@@ -67,7 +107,8 @@ def test_turno_de_conversa_vai_sem_ferramenta(roteiro):
     r = loop.Tarefa().turno("o que é o simples nacional?", conversa=True)
     assert m.so_texto == [True] and r["conversa"] is True
     pedido = m.vistos[0][0]["content"]
-    assert pedido.startswith(conversa.AVISO) and pedido.endswith("simples nacional?")
+    assert pedido.startswith(conversa.AVISO) and "simples nacional?" in pedido
+    assert "[Hoje é " in pedido  # "até sexta" só se interpreta sabendo que dia é hoje
 
 
 def test_ferramenta_pedida_na_conversa_nao_roda(roteiro, mundo_falso):
@@ -178,6 +219,19 @@ def test_porteiro_achou_conversa_mas_tem_planilha_vira_tarefa(dados_tmp, porteir
 def test_pessoa_pediu_conversa_com_planilha_vale_a_escolha_dela(dados_tmp):
     pedido, eh = Sessao._montar("o que acha?", ["clientes.xlsx"], forcado=True)
     assert eh is True and "- clientes.xlsx" in pedido
+
+
+def test_o_pedido_aparece_como_a_pessoa_escreveu(dados_tmp):
+    # O texto do arquivo vai para o modelo e para o registro, mas a lista de
+    # conversas não pode mostrar o documento como se a pessoa o tivesse digitado.
+    from ive.sessao import sem_anexos
+
+    (dados_tmp / "a.txt").write_text("Ana: até sexta\n\nBia: ok", encoding="utf-8")
+    (dados_tmp / "b.txt").write_text("outra", encoding="utf-8")
+    pedido, _ = Sessao._montar("resume\n\ntudo", ["a.txt", "b.txt"], forcado=True)
+    assert sem_anexos(pedido) == "resume\n\ntudo"
+    assert sem_anexos(Sessao._montar("olha", ["c.xlsx"], forcado=False)[0]) == "olha"
+    assert sem_anexos("sem anexo nenhum") == "sem anexo nenhum"
 
 
 # --- HTTP ----------------------------------------------------------------
