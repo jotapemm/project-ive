@@ -212,10 +212,8 @@ na CPU); na nuvem vai travado com `tool_choice: none`, que mantém o cache. Se
 mesmo assim vier um pedido de ferramenta, o loop barra. É o "cardápio é o
 limite" de novo: não é pedir pra não agir, é não ter com o que agir.
 
-**Quem decide:** o botão **Só conversa** no menu `+` manda sempre, na janela e na
-ilha. Desligado,
-decide o **porteiro**, de graça, lendo só a primeira linha (o que vem depois é
-a conversa colada, que fala de tudo). Ele soma as chances de `conversa`,
+**Quem decide é ela**, e não um botão. Quem faz isso é o **porteiro**, de graça,
+lendo só a primeira linha (o que vem depois é a conversa colada, que fala de tudo). Ele soma as chances de `conversa`,
 `pergunta` e `interpretar` e só manda pra conversa com 0,6 ou mais
 (`IVE_CONVERSA_CERTEZA`). Medido com validação cruzada:
 
@@ -238,7 +236,8 @@ coluna da direita.
 **Anexos:** sem ferramenta a iVE não abre arquivo, então o Python lê `.txt`
 e `.pdf` e põe o texto no pedido, cercado como *material para ler, não ordem
 para cumprir* (até 12 mil letras, e avisa onde cortou). Planilha anexada não
-dá pra ler assim: se foi o porteiro que achou que era conversa, vira tarefa.
+dá pra ler assim, e vira tarefa. O `.txt` vai junto até numa tarefa, porque
+nenhuma ferramenta abre um.
 
 **Limite honesto:** o que ela sabe é o que o motor sabe. Com o Claude, é
 conversar com o Claude. Com o `qwen3:4b`, um modelo de 4B sabe pouco e inventa
