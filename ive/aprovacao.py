@@ -31,6 +31,7 @@ recebe uma URL, quem confere é a ferramenta. Aqui se decide só uma coisa
 from dataclasses import dataclass, field
 from typing import Callable, Iterable, Optional
 
+from . import registry
 from .plano import Passo, Plano
 
 
@@ -52,10 +53,11 @@ class Pedido:
     passo: Optional[Passo] = None
 
     def resumo(self) -> str:
-        """Uma linha legível, do jeito que um humano decide olhando."""
-        if not self.entrada:
+        """O que a pessoa lê para decidir: uma linha, ou o texto da ferramenta."""
+        chamada = registry.resumo_de(self.ferramenta, self.entrada)
+        if chamada is None and not self.entrada:
             chamada = self.ferramenta + "()"
-        else:
+        elif chamada is None:
             partes = ", ".join(f"{k}={v!r}" for k, v in self.entrada.items())
             chamada = f"{self.ferramenta}({partes})"
         if self.tipo == "fora_do_plano":

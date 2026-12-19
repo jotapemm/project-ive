@@ -140,7 +140,26 @@ vencimento, e-mail e a situação (`pronto`, `pix`, `sem_email`, `sem_boleto`,
   colunas ficam em `empresa/envios.json`, fora do git — copie
   `empresa/envios.exemplo.json` e preencha.
 
-Rascunho no Outlook é a próxima etapa. Desenho em
+### Os rascunhos no Outlook — `ive/tools/rascunhos.py`
+
+*"Cria os rascunhos da compensação de dezembro"* deixa um rascunho por cliente
+**pronto**, com o boleto anexado. **A iVE não envia**: quem envia é a pessoa, no Outlook.
+
+| trava | por quê |
+|---|---|
+| o modelo só diz a rotina e o mês | um PDF com instrução escondida não tem onde escrever um endereço |
+| destinatário e valor da planilha, boleto pelo CNPJ | o da Alfa não vai para a Beta |
+| o cartão mostra a lista inteira, e não cabe na ilha | destinatário que não coube na faixa é destinatário que ninguém leu |
+| mudou algo depois do cartão: não cria nada | o "sim" foi dado a outra lista |
+| pedir de novo não duplica | cada rascunho leva a etiqueta do boleto |
+
+- Precisa do **Outlook clássico**, logado na conta da empresa. O novo não serve.
+- O texto do e-mail é da empresa: `"email"` na rotina, com `{cliente}`, `{competencia}`,
+  `{valor}` e `{vencimento}`. Ver `empresa/envios.exemplo.json`.
+- **Limites:** rascunho já enviado saiu da pasta, e pedir de novo cria outro. A
+  assinatura do Outlook não entra sozinha: ponha no texto.
+
+Desenho em
 [`docs/superpowers/specs/2026-12-18-envios-financeiro-design.md`](docs/superpowers/specs/2026-12-18-envios-financeiro-design.md).
 
 ---

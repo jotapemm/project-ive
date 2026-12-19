@@ -65,6 +65,7 @@ const FAZENDO: Record<string, string> = {
   extrair_texto_pdf: "Lendo o PDF",
   extrair_cnpj_do_pdf: "Procurando o CNPJ no PDF",
   preparar_envios: "Montando a tabela de envios",
+  criar_rascunhos: "Criando os rascunhos no Outlook",
   consultar_historico: "Procurando nas conversas antigas",
   escrever_celulas: "Escrevendo na planilha",
   buscar_musica: "Procurando a música",

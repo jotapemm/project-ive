@@ -18,7 +18,10 @@ As rotinas vêm de config.ENVIOS (um JSON por empresa, escrito por gente):
         "pasta_boletos": "Z:/.../COMPENSAÇÃO",
         "codigo": "BOL HC{mm}{aaaa}",
         "colunas": {"cliente": "CLIENTE", "documento": "CNPJ",
-                    "valor": "R$ BOLETO", "vencimento": "VENC", "email": "EMAIL"}}}}
+                    "valor": "R$ BOLETO", "vencimento": "VENC", "email": "EMAIL"},
+        "email": {"assunto": "Boleto {competencia}", "corpo": "Olá! Segue ..."}}}}
+
+`email` é o texto dos rascunhos (ive/tools/rascunhos.py), e só eles o usam.
 """
 
 import json
@@ -273,3 +276,30 @@ def preparar(nome: str, competencia: str) -> dict:
         "linhas": linhas,
         "boletos_sem_cliente": sobras,
     }
+
+
+# --- os e-mails -------------------------------------------------------------
+
+def prontos(nome: str, competencia: str) -> tuple[str, list[dict]]:
+    """(competência, as linhas sem nenhuma pendência, com o `caminho` do boleto)."""
+    raiz = Path(_rotina(nome)["pasta_boletos"])
+    tabela = preparar(nome, competencia)
+    return tabela["competencia"], [l | {"caminho": str(raiz / l["boleto"])}
+                                   for l in tabela["linhas"] if l["situacao"] == "pronto"]
+
+
+def escrever_email(nome: str, competencia: str, linha: dict) -> dict:
+    """{assunto, corpo} de um cliente, com o texto que a empresa configurou."""
+    modelo = _rotina(nome).get("email") or {}
+    if not modelo.get("assunto") or not modelo.get("corpo"):
+        raise ValueError(f"A rotina '{nome}' não tem o texto do e-mail. Preencha "
+                         "'email' com 'assunto' e 'corpo' em empresa/envios.json "
+                         "(o exemplo está em empresa/envios.exemplo.json).")
+    campos = {"cliente": linha["cliente"], "competencia": competencia,
+              "valor": linha["valor"], "vencimento": linha["vencimento"]}
+    try:
+        return {"assunto": " ".join(modelo["assunto"].format(**campos).split()),
+                "corpo": modelo["corpo"].format(**campos)}
+    except (KeyError, IndexError, ValueError) as e:
+        raise ValueError(f"O texto do e-mail da rotina '{nome}' usa {e}, que não existe. "
+                         f"Dá para usar: {', '.join('{' + c + '}' for c in campos)}.")

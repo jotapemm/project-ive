@@ -90,6 +90,8 @@ test("na ilha só se aprova o que dá para ler nela", () => {
   assert.equal(cabeNaIlha(pergunta({ plano: semVolta })), false);
   assert.equal(cabeNaIlha(pergunta({ categoria: "passo", plano: null, passo: passo(1) })), true);
   assert.equal(cabeNaIlha(pergunta({ categoria: "mundo", plano: null })), true);
+  // Uma lista de destinatários só se lê na janela.
+  assert.equal(cabeNaIlha(pergunta({ categoria: "mundo", plano: null, resumo: "Criar 2\n1. A\n2. B" })), false);
   assert.equal(cabeNaIlha(pergunta({ categoria: "fora_do_plano", plano: null })), false);
 });
 

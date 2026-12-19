@@ -245,7 +245,7 @@ body {
   overflow-wrap: anywhere;
 }
 
-.cartao .resumo { margin-top: 10px; }
+.cartao .resumo { margin-top: 10px; white-space: pre-wrap; } /* a lista vem uma pessoa por linha */
 .passos .situacao { display: block; margin-top: 3px; font-size: 13.5px; }
 
 .cartao .tamanho { margin-top: 16px; font-size: 14px; color: var(--fraco); }

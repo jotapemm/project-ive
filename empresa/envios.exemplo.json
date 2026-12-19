@@ -13,6 +13,10 @@
         "valor": "R$ BOLETO",
         "vencimento": "VENC",
         "email": "EMAIL"
+      },
+      "email": {
+        "assunto": "Boleto de honorários - {competencia}",
+        "corpo": "Olá!\n\nSegue o boleto de honorários de {competencia}, no valor de R$ {valor}, com vencimento em {vencimento}.\n\nQualquer dúvida, é só responder este e-mail."
       }
     }
   }
