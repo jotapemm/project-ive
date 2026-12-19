@@ -194,7 +194,9 @@ const NA_ILHA = 3;
  */
 export function cabeNaIlha(p: api.Pergunta): boolean {
   if (p.categoria === "fora_do_plano") return false;
-  if (p.categoria !== "plano") return true;
+  // Mais de uma linha é uma lista, como a dos rascunhos: um destinatário que não
+  // coube na faixa é um destinatário que ninguém leu.
+  if (p.categoria !== "plano") return !p.resumo.includes("\n");
   const { passos, limites, precisa_do_usuario } = p.plano!;
   return passos.length > 0 && passos.length <= NA_ILHA && limites.length === 0
     && precisa_do_usuario.length === 0 && passos.every((x) => x.reversivel);
