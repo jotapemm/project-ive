@@ -117,7 +117,7 @@ def test_listar_arquivos_enxerga_a_planilha():
 # DECISÃO consciente, não um detalhe de implementação: toda escrita passa
 # pelo portão de aprovação, e a interface escolhe o que fica liberado sem
 # perguntar (ver ESCRITAS_LIBERADAS em ui/src/api.ts).
-ESCRITAS_CONHECIDAS = {"tocar_musica", "escrever_celulas"}
+ESCRITAS_CONHECIDAS = {"criar_rascunhos", "escrever_celulas", "tocar_musica"}
 
 def test_so_essas_ferramentas_escrevem():
     achadas = {n for n in registry.listar() if registry.eh_escrita(n)}
