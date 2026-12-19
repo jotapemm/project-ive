@@ -129,8 +129,23 @@ class MotorLocal:
                 },
             )
             bruta.raise_for_status()
+        except httpx.ConnectError:
+            raise ErroDeMotor("O modelo local está desligado. Abra o Ollama e peça de novo.")
+        except httpx.TimeoutException:
+            raise ErroDeMotor("O modelo local demorou demais e eu desisti. "
+                              "Tente um pedido menor, ou feche outros programas pesados.")
+        except httpx.HTTPStatusError as e:
+            # O Ollama explica o erro no corpo ("model requires more system memory").
+            try:
+                motivo = str(e.response.json()["error"])
+            except (ValueError, KeyError, TypeError):
+                motivo = f"erro {e.response.status_code}"
+            if "context size" in motivo:
+                raise ErroDeMotor("Esta conversa ficou grande demais para o modelo local. "
+                                  "Comece outra em Novo e peça de novo.")
+            raise ErroDeMotor(f"O modelo local não conseguiu responder: {motivo}.")
         except httpx.HTTPError as e:
-            raise ErroDeMotor(f"Falha falando com o Ollama: {e}")
+            raise ErroDeMotor(f"Perdi a conexão com o modelo local no meio da resposta ({e}).")
 
         dados = bruta.json()
         msg = dados.get("message", {}) or {}

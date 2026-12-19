@@ -1,0 +1,17 @@
+{
+  "name": "ive-app",
+  "productName": "iVE",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "main": "principal.mjs",
+  "scripts": {
+    "postinstall": "install-electron",
+    "start": "electron .",
+    "atalho": "powershell -NoProfile -ExecutionPolicy Bypass -File atalho.ps1",
+    "test": "node --test \"testes/*.test.mjs\""
+  },
+  "devDependencies": {
+    "electron": "^45.8.2"
+  }
+}

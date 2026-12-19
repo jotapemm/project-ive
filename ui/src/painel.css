@@ -1,0 +1,251 @@
+/* O painel da janela: o plano à direita (PainelPlano.tsx) e as abas embaixo
+   (Base.tsx). */
+
+.centro { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.cima { flex: 1; min-height: 0; display: flex; }
+
+/* --- situações ------------------------------------------------------------- */
+
+.sinal { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
+.sinal::before { content: ""; flex: none; width: 8px; height: 8px; background: var(--apagado); }
+.sinal.certo::before { background: var(--certo); }
+.sinal.atencao::before { background: var(--atencao); }
+.sinal.problema::before { background: var(--problema); }
+.sinal b { font: 600 13px var(--numero); }
+
+.filtros { display: flex; flex-wrap: wrap; gap: 6px; }
+
+.filtros button {
+  height: 30px;
+  padding: 0 11px;
+  border: 1px solid var(--borda);
+  border-radius: var(--raio-p);
+  background: transparent;
+  font-size: 13.5px;
+  transition: background-color .15s, border-color .15s;
+}
+
+.filtros button:hover { background: var(--item-quente); }
+.filtros button[aria-pressed="true"] { background: var(--item-quente); border-color: var(--roxo-texto); }
+
+/* --- à direita ---------------------------------------------------------------- */
+
+.painel-plano { display: flex; flex-direction: column; gap: 28px; padding: 26px 22px; overflow-y: auto; }
+.lateral { flex: none; width: 304px; border-left: 1px solid var(--borda); background: var(--painel); }
+.lateral .painel-plano { height: 100%; }
+.painel-plano h2 { font-size: 15px; font-weight: 700; }
+
+.numerao { display: flex; align-items: flex-end; gap: 12px; margin-bottom: 16px; }
+.numerao b { font-size: 72px; font-weight: 800; font-stretch: 78%; line-height: .78; letter-spacing: -.02em; }
+.numerao span { font-size: 15px; line-height: 1.3; }
+
+.passos.vivos li { color: var(--fraco); transition: color .3s; }
+.passos.vivos li::before { transition: background-color .3s, border-color .3s; }
+.passos.vivos .feito,
+.passos.vivos .agora { color: var(--texto); }
+.passos.vivos .feito::before { background: var(--texto); border-color: var(--texto); }
+.passos.vivos .agora::before { background: var(--roxo); border-color: var(--roxo); }
+.passos.vivos .feito::after { background: var(--texto); }
+.passos.vivos .agora span { font-weight: 600; }
+.passos.vivos small { display: block; margin-top: 2px; font: 12.5px var(--numero); color: var(--fraco); }
+
+.parar-plano {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  height: 38px;
+  margin-top: auto;
+  border: 1px solid var(--borda-forte);
+  border-radius: var(--raio-p);
+  background: transparent;
+  font-weight: 600;
+}
+
+.parar-plano:hover { background: var(--item-quente); }
+.parar-plano .quadrado { width: 10px; height: 10px; background: currentColor; }
+
+/* --- embaixo -------------------------------------------------------------------- */
+
+.base { flex: none; display: flex; flex-direction: column; min-height: 0; border-top: 1px solid var(--borda); background: var(--painel); }
+.base.aberta { height: clamp(210px, 38vh, 420px); }
+.base [role="tabpanel"] { flex: 1; min-height: 0; display: flex; }
+.base [role="tabpanel"] > * { flex: 1; min-width: 0; }
+
+.abas { flex: none; display: flex; align-items: center; height: 42px; padding: 0 10px 0 14px; }
+
+.abas [role="tab"] {
+  position: relative;
+  height: 100%;
+  padding: 0 14px;
+  border: 0;
+  background: transparent;
+  color: var(--fraco);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.abas [role="tab"]:hover { color: var(--texto); }
+.abas [role="tab"][aria-selected="true"] { color: var(--texto); }
+.abas [role="tab"][aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: 0;
+  height: 3px;
+  background: var(--roxo);
+}
+
+.abas :focus-visible { outline-offset: -3px; }
+
+.dobrar {
+  margin-left: auto;
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: var(--raio-p);
+  background: transparent;
+  color: var(--fraco);
+}
+
+.dobrar:hover { background: var(--item-quente); color: var(--texto); }
+.aba-vazia { padding: 18px 28px; color: var(--fraco); }
+
+/* Larga, o plano está à direita e a aba dele não existe. Estreita, troca. */
+.aba-de-plano { display: none; }
+.base.plano:not(.tabela):not(.terminal) { display: none; }
+
+/* --- tabela ------------------------------------------------------------------------ */
+
+.aba-tabela { display: flex; flex-direction: column; min-height: 0; }
+.aba-tabela header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; padding: 8px 28px 12px; }
+.aba-tabela h2 { font-size: 15px; font-weight: 700; }
+.aba-tabela .filtros { display: none; } /* larga, os filtros estão no painel da direita */
+.aba-tabela .filtros button { flex: none; height: 27px; font-size: 13px; }
+.aba-tabela .rolavel { flex: 1; min-height: 0; overflow: auto; padding: 0 18px 12px; }
+
+.aba-tabela table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 14px; }
+
+.aba-tabela th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--borda-forte);
+  background: var(--painel);
+  color: var(--fraco);
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.aba-tabela td {
+  max-width: 260px;
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--item-quente);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: top;
+  transition: background-color 1.2s;
+}
+
+.aba-tabela .numero { text-align: right; font-family: var(--numero); font-size: 13px; font-variant-numeric: tabular-nums; }
+.aba-tabela th.numero { font-family: inherit; }
+.aba-tabela tbody tr:hover td { background: var(--item); }
+.aba-tabela .acesa td { background: color-mix(in srgb, var(--roxo) 26%, transparent); transition-duration: .1s; }
+.aba-tabela .falta { color: var(--apagado); }
+.aba-tabela .situacao-da-linha { max-width: none; min-width: 270px; white-space: normal; }
+.situacao-da-linha small { display: block; margin: 1px 0 0 15px; font-size: 13px; color: var(--fraco); }
+
+/* --- terminal ------------------------------------------------------------------------ */
+
+.aba-terminal { padding: 6px 28px 14px; overflow-y: auto; font: 12.5px/1.75 var(--numero); }
+.aba-terminal > p { color: var(--fraco); }
+.aba-terminal > div { display: grid; grid-template-columns: 72px 18px minmax(0, 1fr); color: var(--fraco); }
+.aba-terminal time { color: var(--apagado); }
+.aba-terminal i { font-style: normal; }
+.aba-terminal span { white-space: pre-wrap; overflow-wrap: anywhere; }
+.aba-terminal .pedido { margin-top: 8px; color: var(--texto); font-weight: 600; }
+.aba-terminal .chamada,
+.aba-terminal .resposta { color: var(--texto); }
+.aba-terminal .erro i { color: var(--problema); }
+.aba-terminal .decisao i { color: var(--roxo-texto); }
+
+/* --- mapa ------------------------------------------------------------------------------ */
+
+.aba-mapa { display: flex; min-height: 0; }
+.aba-mapa .linhas { flex: 1; min-width: 0; padding: 6px 28px 18px; overflow-y: auto; }
+.aba-mapa section + section { margin-top: 18px; }
+.aba-mapa h2 { font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.aba-mapa ol { display: flex; flex-wrap: wrap; gap: 10px 0; margin: 10px 0 0; padding: 0; list-style: none; }
+
+.aba-mapa li { display: flex; align-items: center; }
+.aba-mapa li + li::before { content: ""; width: 22px; height: 1.5px; background: var(--borda-forte); }
+
+.aba-mapa li button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--borda);
+  border-radius: var(--raio-p);
+  background: var(--item);
+  font-size: 13.5px;
+}
+
+.aba-mapa li button::before { content: ""; width: 9px; height: 9px; border: 1.5px solid var(--fraco); background: var(--fraco); }
+.aba-mapa .pedido button::before,
+.aba-mapa .resposta.certo button::before { background: var(--texto); border-color: var(--texto); }
+.aba-mapa .decisao.certo button::before { background: var(--roxo); border-color: var(--roxo); }
+.aba-mapa .recusado button::before { background: transparent; }
+.aba-mapa .erro button::before { background: var(--problema); border-color: var(--problema); }
+.aba-mapa li button:hover,
+.aba-mapa li button[aria-expanded="true"] { background: var(--item-quente); border-color: var(--borda-forte); }
+.aba-mapa li button[aria-expanded="true"] { border-color: var(--roxo-texto); }
+.aba-mapa li small { font: 12px var(--numero); color: var(--fraco); }
+.aba-mapa .agora span { font-size: 13.5px; color: var(--fraco); }
+
+.aba-mapa aside { flex: none; width: min(44%, 460px); display: flex; flex-direction: column; border-left: 1px solid var(--borda); padding: 6px 0 0 20px; }
+.aba-mapa h3 { font-size: 14px; font-weight: 700; }
+.aba-mapa pre { flex: 1; min-height: 0; margin: 8px 0 0; padding: 0 20px 16px 0; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--fraco); }
+
+/* --- conversa antiga ---------------------------------------------------------------------- */
+
+.antiga { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.antiga .conversa { margin: 0; }
+
+.antiga footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px 22px;
+  padding: 16px 32px 20px;
+  border-top: 1px solid var(--borda);
+}
+
+.antiga footer p { color: var(--fraco); font-size: 14.5px; }
+.antiga .acoes { margin: 0; }
+
+@media (max-width: 1180px) {
+  .lateral { display: none; }
+  .aba-de-plano { display: block; }
+  .base.plano:not(.tabela):not(.terminal) { display: flex; }
+  .base .painel-plano { flex-direction: row; flex-wrap: wrap; align-items: flex-start; gap: 24px 44px; padding: 10px 28px 18px; }
+  .base .parar-plano { margin: 0; padding: 0 18px; }
+  .base .painel-plano .filtros { display: none; }
+  /* Numa linha só, que rola: a altura aqui é pouca, e é da tabela. */
+  .aba-tabela header { flex-wrap: nowrap; }
+  .aba-tabela h2 { display: none; }
+  .aba-tabela .filtros { display: flex; flex-wrap: nowrap; min-width: 0; overflow-x: auto; scrollbar-width: none; padding-right: 40px; mask-image: linear-gradient(to left, transparent, #000 48px); }
+}
+
+@media (max-height: 700px) {
+  .base.aberta { height: 210px; }
+}

@@ -6,7 +6,7 @@
  * nada de React: só tipos e fetch.
  *
  * A separação das duas famílias está aqui de propósito:
- *   executar()          → passa pelo modelo (intenção vaga)
+ *   mandarMensagem()    → passa pelo modelo (intenção vaga)
  *   chamarFerramenta()  → chama a automação direto (intenção exata)
  */
 
@@ -16,6 +16,7 @@ export type VozDoServidor = {
   nome: string;      // nome do modelo, usado no pedido
   motor: string;     // piper | kokoro
   genero: string;    // m | f | ? — e o proprio rotulo no seletor
+  rotulo?: string;   // só as emprestadas do VoiceStudio têm nome próprio
   rapida: boolean;   // false = varios segundos por frase
 };
 
@@ -71,8 +72,9 @@ export type Resultado = {
   tokens_out: number;
   cache_criacao: number;
   cache_leitura: number;
-  /** Respondeu sem ferramenta nenhuma (botão "Só conversa" ou o porteiro). */
-  conversa: boolean;
+  /** Respondeu sem ferramenta nenhuma (botão "Só conversa" ou o porteiro).
+      Em conversa antiga não vem: o registro não guarda isso. */
+  conversa?: boolean;
   trilha: string[];
 };
 
@@ -119,10 +121,9 @@ export const historico = () => pedir<Execucao[]>("/historico");
 /**
  * Ações de MUNDO que esta interface libera sem perguntar.
  *
- * O servidor nega toda ação de mundo por padrão. No /executar (o modo voz)
- * não há como confirmar no meio da execução, então a autorização vem
- * antes, no pedido, e vale só pra ele. Na sessão a lista também vale, para
- * a pessoa não precisar clicar "sim" a cada música.
+ * O servidor nega toda ação de mundo por padrão, e na sessão ele pergunta
+ * antes de cada uma. Esta lista existe para a pessoa não precisar clicar
+ * "sim" a cada música.
  *
  * A lista NÃO vale para escrita em rascunho (planilha): essa é decidida
  * olhando o plano, e o servidor ignora qualquer nome dela aqui.
@@ -137,18 +138,6 @@ export const historico = () => pedir<Execucao[]>("/historico");
  * escrever o nome dela aqui, de propósito.
  */
 const ESCRITAS_LIBERADAS = ["tocar_musica"];
-
-/** Passa pelo modelo. Custa tokens e demora. `modelo` sobrescreve o padrão. */
-export const executar = (texto: string, modelo?: Modelo | null) =>
-  pedir<Resultado>("/executar", {
-    method: "POST",
-    body: JSON.stringify({
-      texto,
-      motor: modelo?.motor ?? null,
-      modelo: modelo?.modelo ?? null,
-      permitir: ESCRITAS_LIBERADAS,
-    }),
-  });
 
 /** Não passa pelo modelo. Instantâneo e de graça. */
 export const chamarFerramenta = (nome: string, entrada: Record<string, unknown>) =>
@@ -192,9 +181,9 @@ export async function ouvir(audio: Blob): Promise<Transcricao> {
 
 /* --- sessão: a conversa de vários turnos ------------------------------ */
 /*
- * O /executar é um turno só. A sessão é a conversa: a IVE propõe um plano,
- * espera você aprovar, pergunta no meio, para quando você manda. O turno
- * roda no servidor, e a tela acompanha por SSE (ouvirSessao).
+ * A sessão é a conversa: a IVE propõe um plano, espera você aprovar,
+ * pergunta no meio, para quando você manda. O turno roda no servidor, e a
+ * tela acompanha por SSE (ouvirSessao). A voz usa esta mesma sessão.
  *
  * Os tipos abaixo espelham ive/plano.py e ive/sessao.py. Se mudar lá,
  * muda aqui.
@@ -242,9 +231,20 @@ export type ResultadoTurno = Omit<Resultado, "trilha">;
  * `switch (e.tipo)`, o TypeScript estreita o tipo sozinho em cada `case` —
  * dentro de `case "plano"` ele já sabe que existe `e.plano`.
  */
-export type Evento = { n: number } & (
+/** `t` = quando aconteceu, em segundos desde 1970. */
+export type Evento = { n: number; t: number } & (
   | { tipo: "estado"; estado: EstadoSessao }
   | { tipo: "trilha"; texto: string }
+  /** O que a pessoa pediu, em qualquer uma das telas. */
+  | { tipo: "pedido"; texto: string }
+  /** `passo` = o número dele no plano aprovado, se for um deles. */
+  | { tipo: "ferramenta"; nome: string; fase: "comecou" | "terminou"; passo: number | null }
+  /** Contado pela ferramenta, e nunca pelo modelo. */
+  | { tipo: "andamento"; feitos: number; total: number; oque: string }
+  /** O resultado inteiro de uma ferramenta de tabela: ver dados.ts. */
+  | { tipo: "dados"; nome: string; resultado: unknown }
+  /** Reconheceu um trabalho que já fez. `texto` = o pedido daquela vez. */
+  | { tipo: "lembrou"; texto: string }
   | { tipo: "plano"; plano: Plano }
   | { tipo: "pergunta"; pergunta: Pergunta }
   | { tipo: "pergunta_respondida"; id: number; aprovado: boolean }
@@ -262,9 +262,42 @@ export const criarSessao = (modelo?: Modelo | null) =>
     }),
   });
 
+/** As conversas vivas no servidor. `eventos` = quantos cada uma já teve. */
+export const sessoesAbertas = () =>
+  pedir<{ id: string; estado: EstadoSessao; eventos: number }[]>("/sessoes");
+
+/* --- o registro: conversas antigas, mapa e rotinas ------------------- */
+
+export type ChamadaDoRegistro = {
+  momento: string; ferramenta: string; entrada: string | null; saida: string | null;
+  erro: string | null; ms: number | null;
+};
+export type DecisaoDoRegistro = {
+  momento: string; tipo: string; resumo: string | null; aprovado: number;
+  motivo: string | null; dados: string | null;
+};
+export type TurnoDoRegistro = {
+  id: number; iniciada_em: string; encerrada_em: string | null; pedido: string;
+  resposta: string | null; status: string; modelo: string | null;
+  tokens_in: number; tokens_out: number;
+  chamadas: ChamadaDoRegistro[]; decisoes: DecisaoDoRegistro[];
+};
+export type ConversaNaLista = { sessao: string; titulo: string; quando: string; turnos: number };
+export type Rotina = { nome: string; titulo: string; pedido: string };
+
+export const conversas = () => pedir<ConversaNaLista[]>("/conversas");
+export const conversaDoRegistro = (sessao: string) =>
+  pedir<{ sessao: string; turnos: TurnoDoRegistro[] }>(`/conversas/${sessao}`);
+/** `importa` = a falta dela merece um sinal na barra. */
+export type Conexao = {
+  id: string; nome: string; estado: "ligada" | "desligada" | "problema"; frase: string; importa: boolean;
+};
+export const conexoes = () => pedir<Conexao[]>("/conexoes");
+export const rotinas = () => pedir<Rotina[]>("/rotinas");
+
 /** Volta na hora (202). O que a IVE faz chega pelo ouvirSessao. */
 /**
- * conversa=true: a IVE responde e interpreta sem ferramenta nenhuma.
+ * conversa=true: a iVE responde e interpreta sem ferramenta nenhuma.
  * false não desliga a conversa — deixa o porteiro decidir. Ver ive/conversa.py.
  */
 export const mandarMensagem = (id: string, texto: string, conversa = false) =>
@@ -336,9 +369,10 @@ export const encerrarSessao = (id: string) =>
  * cair, ELE reconecta sozinho e manda o cabeçalho Last-Event-ID com o
  * último número que viu — o servidor continua dali, sem repetir nada.
  *
- * Fecha sozinho quando o turno acaba (estado pronta ou encerrada): o
- * servidor também fecha, e sem o close() o navegador entenderia como
- * queda e reconectaria pra sempre. Devolve a função que fecha antes.
+ * Acompanha a conversa INTEIRA (`seguir=1`), e não um turno só: o próximo
+ * pedido pode vir da outra tela. Só fecha quando a conversa é encerrada;
+ * sem o close() o navegador entenderia como queda e reconectaria pra
+ * sempre. Devolve a função que fecha antes.
  */
 export function ouvirSessao(
   id: string,
@@ -346,13 +380,11 @@ export function ouvirSessao(
   aoEvento: (e: Evento) => void,
   aoFalhar?: () => void,
 ): () => void {
-  const fonte = new EventSource(`${BASE}/sessoes/${id}/eventos?desde=${desde}`);
+  const fonte = new EventSource(`${BASE}/sessoes/${id}/eventos?desde=${desde}&seguir=1`);
   fonte.onmessage = (m) => {
     const e = JSON.parse(m.data) as Evento;
     aoEvento(e);
-    if (e.tipo === "estado" && (e.estado === "pronta" || e.estado === "encerrada")) {
-      fonte.close();
-    }
+    if (e.tipo === "estado" && e.estado === "encerrada") fonte.close();
   };
   fonte.onerror = () => {
     // CLOSED = o navegador desistiu (ex.: 404, servidor reiniciou e a

@@ -64,7 +64,8 @@ def test_turno_simples(roteiro):
     s = sessao.Sessao()
     s.mandar("oi")
     ev = _ate_terminar(s)
-    assert ev[0] == {"n": 0, "tipo": "estado", "estado": "rodando"}
+    assert ev[0].items() >= {"n": 0, "tipo": "pedido", "texto": "oi"}.items()
+    assert ev[1].items() >= {"n": 1, "tipo": "estado", "estado": "rodando"}.items()
     assert ev[-1]["tipo"] == "estado" and ev[-1]["estado"] == "pronta"
     resposta = next(e for e in ev if e["tipo"] == "resposta")
     assert resposta["resultado"]["resposta"] == "olá"
@@ -126,6 +127,64 @@ def test_plano_vai_para_a_tela_antes_da_pergunta(roteiro, rascunho_falso):
     assert plano["n"] < pergunta["n"]
     s.responder(pergunta["pergunta"]["id"], False, motivo="não")
     _ate_terminar(s)
+
+
+def test_ferramenta_avisa_quando_comeca_e_quando_termina(roteiro, mundo_falso):
+    """É o que acende o rosto da IVE: focada só com a ferramenta em uso."""
+    roteiro(chamadas(("_teste_mundo", {})), texto("feito"))
+    s = sessao.Sessao(permitir=["_teste_mundo"])
+    s.mandar("faz")
+    uso = [(e["nome"], e["fase"]) for e in _ate_terminar(s) if e["tipo"] == "ferramenta"]
+    assert uso == [("_teste_mundo", "comecou"), ("_teste_mundo", "terminou")]
+
+
+def test_ferramenta_que_falha_tambem_termina(roteiro):
+    roteiro(chamadas(("ler_planilha", {"caminho": "nao_existe.xlsx"})), texto("não achei"))
+    s = sessao.Sessao()
+    s.mandar("lê")
+    assert [e["fase"] for e in _ate_terminar(s) if e["tipo"] == "ferramenta"] == ["comecou", "terminou"]
+
+
+def test_ferramenta_diz_qual_passo_do_plano_esta_fazendo(roteiro, rascunho_falso):
+    roteiro(chamadas(("propor_plano", PLANO_F)), chamadas(ESCRITA_F2), texto("feito"))
+    s = sessao.Sessao()
+    s.mandar("marca")
+    s.responder(_esperar(s, "pergunta")["pergunta"]["id"], True, "automatico")
+    uso = [(e["fase"], e["passo"]) for e in _ate_terminar(s) if e["tipo"] == "ferramenta"]
+    assert uso == [("comecou", 1), ("terminou", 1)]
+
+
+def test_pedido_vai_como_a_pessoa_escreveu_sem_a_lista_de_anexos(roteiro, dados_tmp):
+    """A outra tela mostra o pedido, e não o texto montado para o modelo."""
+    roteiro(texto("ok"))
+    s = sessao.Sessao()
+    s.anexar("nota.txt", b"x")
+    s.mandar("lê isso")
+    assert _esperar(s, "pedido")["texto"] == "lê isso"
+    _ate_terminar(s)
+
+
+def test_quem_segue_continua_ouvindo_entre_um_turno_e_outro(roteiro):
+    roteiro(texto("r1"), texto("r2"))
+    s = sessao.Sessao()
+    s.mandar("um")
+    n = len(_ate_terminar(s))
+    novos, acabou = s.eventos_desde(n, espera=0.05, seguir=True)
+    assert novos == [] and not acabou  # parada, mas a conversa não acabou
+    s.mandar("dois")
+    novos, _ = s.eventos_desde(n, espera=2, seguir=True)
+    assert novos[0]["tipo"] == "pedido"
+    _ate_terminar(s, desde=n)
+    s.encerrar()
+    assert s.eventos_desde(10_000, espera=2, seguir=True) == ([], True)
+
+
+def test_plano_e_recusa_nao_contam_como_ferramenta(roteiro, rascunho_falso, mundo_falso):
+    roteiro(chamadas(("propor_plano", PLANO_F)), texto("ok"))
+    s = sessao.Sessao()
+    s.mandar("faz")
+    s.responder(_esperar(s, "pergunta")["pergunta"]["id"], aprovado=False)
+    assert not [e for e in _ate_terminar(s) if e["tipo"] == "ferramenta"]
 
 
 def test_plano_aprovado_sem_modo_e_erro(roteiro, rascunho_falso):

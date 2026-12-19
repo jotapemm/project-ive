@@ -1,12 +1,10 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";
-import * as tema from "./tema";
+import * as escolha from "./escolha";
 import "./estilo.css";
 
-// ANTES do primeiro render, senão a tela pisca na cor padrão e só depois
-// troca pra escolhida.
-tema.aplicar(tema.carregar());
+escolha.guardar(null); // o modelo escolhido vale até fechar o programa
 
 createRoot(document.getElementById("raiz")!).render(
   <StrictMode>

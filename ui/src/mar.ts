@@ -8,8 +8,6 @@
  * são o mesmo caminho, e o import pegaria o arquivo errado.
  */
 
-import { luminancia } from "./tema";
-
 /* --- o que dá pra mexer ---------------------------------------------- */
 /* A repetição é o peso no sorteio: & $ # @ somam 10%, i v e 2,5%. */
 const SINAIS =
@@ -19,7 +17,11 @@ const CH = 18;
 const QUADRO = 40; // ms entre desenhos: 25 por segundo
 const ANEL = { vida: 1.8, passo: 210, borda: 26 }; // s, px/s, px
 const CALMA = { borda: 70, piso: 0.1 };
-const ROXO = [130, 87, 245]; // o #8257f5 do --acento, no estilo.css
+const PISO = 0.035; // o alfa de onde não passa onda nenhuma
+const FORCA = 0.46;
+const FONTE = '12px "JetBrains Mono Variable", Consolas, monospace';
+const TEXTO = [242, 242, 247]; // --texto e --roxo, do estilo.css
+const ROXO = [130, 87, 245];
 
 /*
  * Cor e alfa viram degraus. Montar uma string rgba por célula, 9 mil vezes
@@ -61,8 +63,6 @@ export function subirMare(): void {
 /* --- o desenho ------------------------------------------------------- */
 
 const sortear = () => SINAIS[Math.floor(Math.random() * SINAIS.length)];
-const rgb = (hex: string) =>
-  [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 const escala = () => Math.min(devicePixelRatio || 1, 2);
 
 /** Liga o mar neste canvas. Devolve a função que desliga tudo. */
@@ -76,27 +76,13 @@ export function ligar(cv: HTMLCanvasElement): () => void {
   let pintado = new Uint8Array(0); // o degrau que já está na tela
   let abafa = new Float32Array(0); // 1 = onda cheia, 0.1 = atrás do texto
   let caixas: number[][] = [];
-  let claro = false;
-  let cores: string[] = [];
   const baldes = Array.from({ length: MISTURAS * NIVEIS }, (): number[] => []);
 
-  function lerCores() {
-    const raiz = getComputedStyle(document.documentElement);
-    const texto = raiz.getPropertyValue("--texto").trim();
-    // O tema já decidiu o lado ao escolher o texto; comparar os dois evita
-    // repetir aqui o número da virada.
-    claro = luminancia(raiz.getPropertyValue("--fundo").trim()) > luminancia(texto);
-    const base = rgb(texto);
-    cores = baldes.map((_, k) => {
-      const m = (Math.floor(k / NIVEIS) / (MISTURAS - 1)) * MISTURA_MAX;
-      const cor = base.map((v, i) => {
-        const acento = ROXO[i] * 0.74 + v * 0.26;
-        return Math.round(v + (acento - v) * m);
-      });
-      return `rgba(${cor},${((k % NIVEIS) / (NIVEIS - 1)) * ALFA_MAX})`;
-    });
-    pintado.fill(REPINTAR);
-  }
+  const cores = baldes.map((_, k) => {
+    const m = (Math.floor(k / NIVEIS) / (MISTURAS - 1)) * MISTURA_MAX;
+    const cor = TEXTO.map((v, i) => Math.round(v + (ROXO[i] * 0.74 + v * 0.26 - v) * m));
+    return `rgba(${cor},${((k % NIVEIS) / (NIVEIS - 1)) * ALFA_MAX})`;
+  });
 
   /** Relê as zonas calmas. Devolve se alguma coisa saiu do lugar. */
   function acalmar(obrigar = false): boolean {
@@ -126,8 +112,7 @@ export function ligar(cv: HTMLCanvasElement): () => void {
   }
 
   function desenhar() {
-    // Parado, a hora é fixa: repintar por causa da cor não pode mudar o
-    // desenho de lugar.
+    // Parado, a hora é fixa: repintar não pode mudar o desenho de lugar.
     const s = parado ? 7 : agora();
     if (marePendente) {
       marePendente = false;
@@ -136,8 +121,6 @@ export function ligar(cv: HTMLCanvasElement): () => void {
     const frente = alt - (s - mare) * alt * 1.5;
     const crista = Math.max(80, alt * 0.17);
     const vivos = aneis.filter((a) => s - a.t < ANEL.vida);
-    const fraco = claro ? 0.05 : 0.035;
-    const forte = claro ? 0.5 : 0.46;
 
     if (!parado) {
       for (let k = letras.length / 100; k > 0; k--) {
@@ -165,7 +148,7 @@ export function ligar(cv: HTMLCanvasElement): () => void {
         }
         q = Math.min(1, q);
 
-        const alfa = (fraco + q * forte) * abafa[i];
+        const alfa = (PISO + q * FORCA) * abafa[i];
         const mistura = Math.max(0, q - 0.45) * 1.6;
         const degrau =
           Math.round((mistura / MISTURA_MAX) * (MISTURAS - 1)) * NIVEIS +
@@ -200,7 +183,7 @@ export function ligar(cv: HTMLCanvasElement): () => void {
     cv.width = Math.round(cv.clientWidth * dpr);
     cv.height = Math.round(alt * dpr);
     cx!.setTransform(dpr, 0, 0, dpr, 0, 0);
-    cx!.font = "12px ui-monospace, Consolas, monospace";
+    cx!.font = FONTE;
     cx!.textBaseline = "top";
 
     // Quem já estava na tela fica. Sortear tudo de novo a cada pixel
@@ -216,16 +199,14 @@ export function ligar(cv: HTMLCanvasElement): () => void {
     desenhar();
   }
 
-  lerCores();
+  // A fonte chega depois da primeira pintura, e o canvas não se refaz sozinho.
+  document.fonts.load(FONTE).then(() => {
+    if (cv.isConnected && cols) medir();
+  });
+
   // O observador avisa uma vez ao ligar, e é esse aviso que faz a 1ª medida.
   const tamanho = new ResizeObserver(medir);
   tamanho.observe(cv);
-  const tema = new MutationObserver(() => {
-    lerCores();
-    desenhar();
-  });
-  tema.observe(document.documentElement, { attributeFilter: ["style"] });
-
   // Serve também ao modo parado: se a barra recolhe, a zona calma tem que ir
   // junto com o texto. Lá ele só repinta quando algo saiu do lugar.
   const espia = setInterval(() => {
@@ -248,6 +229,5 @@ export function ligar(cv: HTMLCanvasElement): () => void {
     cancelAnimationFrame(quadro);
     clearInterval(espia);
     tamanho.disconnect();
-    tema.disconnect();
   };
 }

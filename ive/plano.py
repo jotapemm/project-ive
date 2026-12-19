@@ -320,6 +320,32 @@ def cobre(passo: Passo, ferramenta: str, alvo: Optional[Alvo]) -> bool:
     return all(dentro_da_faixa(e, passo.faixa) for e in alvo.enderecos)
 
 
+def passo_de(plano: Optional[Plano], ferramenta: str, entrada: dict) -> Optional[int]:
+    """
+    Que passo do plano esta chamada está fazendo? Só para a tela acender a
+    estação certa: quem autoriza é classificar(), e não esta função.
+    """
+    if plano is None:
+        return None
+    mesmos = [p for p in plano.passos if p.ferramenta == ferramenta]
+    try:
+        alvo = registry.alvo_de(ferramenta, entrada)
+    except (KeyError, TypeError, CaminhoRecusado):
+        return None
+    if alvo is not None:
+        return next((p.numero for p in mesmos if cobre(p, ferramenta, alvo)), None)
+
+    # Leitura não diz onde mexe. O arquivo desempata, quando há um.
+    try:
+        arquivo = chave_de_arquivo(entrada["caminho"])
+        for p in mesmos:
+            if chave_de_arquivo(p.alvo) == arquivo:
+                return p.numero
+    except (KeyError, TypeError, CaminhoRecusado):
+        pass
+    return mesmos[0].numero if mesmos else None
+
+
 def classificar(plano: Optional[Plano], modo: Optional[str], aprovados: set[int],
                 ferramenta: str, entrada: dict) -> tuple[str, Optional[Passo]]:
     """

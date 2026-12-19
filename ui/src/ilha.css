@@ -1,0 +1,169 @@
+/* A ilha (Faixa.tsx). A janela dela é transparente, fica parada e é maior que
+   o desenho; quem recorta o que sobra é a casca. Por isso não há sombra: ela
+   ficaria do lado de fora do recorte. */
+@import "./base.css";
+
+html, body { height: 100%; overflow: hidden; background: transparent; }
+
+body {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.35;
+  user-select: none;
+  cursor: default;
+}
+
+/* Lugar e tamanho são do elastico.ts. */
+.ilha {
+  position: absolute;
+  visibility: hidden; /* até a casca dizer onde ela fica */
+  overflow: hidden;
+  border: 1px solid var(--borda-forte);
+  border-radius: 14px;
+  background: var(--fundo);
+  cursor: grab;
+  transition: border-color .3s;
+  will-change: width, height;
+}
+
+.ilha.arrastando { cursor: grabbing; }
+
+/* O que está escrito nela, no tamanho natural: é daqui que sai o da pílula. */
+.miolo {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: max-content;
+  min-height: 46px; /* com a borda, o REPOUSO do app/lugar.mjs */
+  padding: 6px;
+}
+
+.miolo .rosto { transform-origin: 0 0; }
+
+.conteudo { display: flex; align-items: center; gap: 11px; padding-right: 6px; }
+.conteudo:empty { display: none; }
+.perto .conteudo,
+.conteudo:has(> .icone:last-child) { padding-right: 0; }
+
+/* Entra uma peça depois da outra, enquanto ela estica. */
+.miolo .conteudo > * { animation: ive-chega .34s var(--pouso) backwards; }
+.miolo .conteudo > :nth-child(1) { animation-delay: 50ms; }
+.miolo .conteudo > :nth-child(2) { animation-delay: 90ms; }
+.miolo .conteudo > :nth-child(3) { animation-delay: 130ms; }
+.miolo .conteudo > :nth-child(n + 4) { animation-delay: 170ms; }
+
+@keyframes ive-chega {
+  from { opacity: 0; transform: translateX(-10px) scale(.94); }
+}
+
+.sombra { pointer-events: none; }
+
+.ilha p { white-space: nowrap; }
+.ilha b { font-weight: 600; }
+.ilha small { display: block; font-size: 12.5px; color: var(--fraco); }
+.ilha .frase { max-width: 380px; overflow: hidden; text-overflow: ellipsis; }
+.ilha time,
+.ilha .conta { font: 12.5px var(--numero); color: var(--fraco); }
+.ilha .conta { color: var(--texto); }
+
+.ilha button {
+  flex: none;
+  height: 32px;
+  padding: 0 14px;
+  border: 1px solid var(--borda-forte);
+  border-radius: var(--raio-p);
+  background: transparent;
+  font-weight: 600;
+  transition: background-color .15s, opacity .2s;
+}
+
+.ilha button:hover:not(:disabled) { background: var(--item-quente); }
+.ilha button:disabled { opacity: .45; }
+
+.ilha .cheio,
+.ilha .cheio:hover:not(:disabled) { background: var(--texto); border-color: var(--texto); color: var(--fundo); }
+.ilha .cheio:hover:not(:disabled) { background: #dcdce6; }
+.ilha .quieto { border-color: transparent; color: var(--fraco); }
+
+.ilha .icone {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border-color: transparent;
+}
+
+.ilha .icone:not(.cheio) { color: var(--fraco); }
+.ilha .icone:hover { color: var(--texto); }
+.ilha .icone + .icone { margin-left: -9px; }
+.quieta .icone:first-of-type { margin-left: -5px; }
+
+/* --- ouvindo e escrevendo ----------------------------------------------- */
+
+.ouvindo .miolo { padding: 8px; gap: 14px; }
+
+.ilha form { display: flex; align-items: center; gap: 6px; }
+
+.ilha input {
+  width: 360px;
+  height: 34px;
+  padding: 0 4px;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  caret-color: var(--roxo);
+  font-size: 15.5px;
+  user-select: text;
+}
+
+.ilha input::placeholder { color: var(--apagado); opacity: 1; }
+.ilha.escrevendo { border-color: var(--roxo-texto); }
+
+/* --- trabalhando ---------------------------------------------------------- */
+
+.estacoes { display: flex; align-items: center; }
+
+.estacoes i { width: 9px; height: 9px; border: 1.5px solid var(--fraco); }
+.estacoes i + i { margin-left: 11px; position: relative; }
+
+.estacoes i + i::before {
+  content: "";
+  position: absolute;
+  right: calc(100% + 1.5px);
+  top: 50%;
+  width: 11px;
+  height: 1.5px;
+  margin-top: -.75px;
+  background: var(--borda-forte);
+}
+
+.estacoes .feito { background: var(--texto); border-color: var(--texto); }
+.estacoes .agora { background: var(--roxo); border-color: var(--roxo); }
+
+/* --- a vez da pessoa ------------------------------------------------------- */
+
+.ilha.vez { border-color: var(--roxo-texto); }
+.vez .miolo { align-items: flex-start; padding: 9px 8px 11px 9px; }
+
+.pergunta { display: grid; gap: 9px; padding-top: 6px; }
+.pergunta p { max-width: 440px; white-space: normal; font-weight: 600; text-wrap: pretty; }
+.pergunta code { max-width: 440px; color: var(--fraco); overflow-wrap: anywhere; }
+.pergunta > div { display: flex; gap: 8px; margin-top: 3px; }
+
+.pergunta ol { display: grid; gap: 4px; margin: 0; padding: 0; max-width: 440px; list-style: none; }
+
+.pergunta li { position: relative; padding-left: 20px; }
+
+.pergunta li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: .36em;
+  width: 9px;
+  height: 9px;
+  border: 1.5px solid var(--fraco);
+}

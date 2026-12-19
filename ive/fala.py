@@ -1,5 +1,5 @@
 """
-Voz do IVE — o lado de FALAR.
+Voz da IVE — o lado de FALAR.
 
 O par de ive/voz.py: aquele ouve, este fala. Os dois rodam aqui, e nenhum
 manda áudio pra lugar nenhum.
@@ -14,8 +14,9 @@ Dois motores, escondidos atrás da mesma função:
            só: não há voz FEMININA em português no Piper, e a única do
            catálogo do Kokoro não prestava. A que usamos é MONTADA — ver
            a seção "português numa voz que não é portuguesa", lá embaixo.
-           Serve pra frase curta e pra áudio gerado uma vez e guardado;
-           não serve pra conversa corrida.
+           É a voz PADRÃO quando está instalada, porque a IVE é feminina.
+           O preço é a espera, e quem a esconde é a tela, que manda o
+           texto em pedaços curtos (ver ui/src/voz.ts).
 
 Os dois rodam no mesmo onnxruntime, que já estava instalado por causa do
 Whisper. Por isso somar o Kokoro custou 92 MB de modelo e nada de runtime.
@@ -27,13 +28,14 @@ Ponto de arquitetura, igual ao de ouvir: isto NÃO entra no `registry`. O
 cardápio é o que o modelo pode pedir; falar é decisão da interface.
 """
 
+import importlib.util
 import io
 import re
 import threading
 import wave
 from typing import Any, Optional
 
-from . import config
+from . import config, voicestudio
 
 
 class ErroDeFala(Exception):
@@ -68,6 +70,24 @@ def _pasta_kokoro():
     return config.VOZES / "kokoro"
 
 
+def _tem_kokoro() -> bool:
+    return importlib.util.find_spec("kokoro_onnx") is not None
+
+
+def padrao() -> str:
+    """
+    A voz de quem não escolheu nenhuma: a feminina, se estiver instalada.
+
+    IVE_VOZ_PIPER não passa na frente: ela diz qual voz do Piper usar quando
+    a feminina não existe nesta máquina. Quem prefere a masculina escolhe na
+    tela, em Ajustes.
+    """
+    for v in disponiveis():
+        if v["genero"] == "f":
+            return v["nome"]
+    return config.VOZ_PIPER
+
+
 def disponiveis() -> list[dict]:
     """
     Todas as vozes em disco, dos dois motores.
@@ -87,7 +107,7 @@ def disponiveis() -> list[dict]:
     # Um .bin solto por voz, em vez de um pacote .npz: adicionar uma voz
     # passa a ser largar o arquivo na pasta. Candidatas ainda não escolhidas
     # ficam em kokoro/candidatas/ — em disco, mas fora do seletor.
-    if (_pasta_kokoro() / _KOKORO_MODELO).is_file():
+    if _tem_kokoro() and (_pasta_kokoro() / _KOKORO_MODELO).is_file():
         for p in sorted(_pasta_kokoro().glob("*.bin")):
             achadas.append({
                 "nome": p.stem, "motor": "kokoro",
@@ -95,7 +115,8 @@ def disponiveis() -> list[dict]:
                 "genero": "f" if p.stem[1:2] == "f" else "m",
                 "rapida": False,
             })
-    return achadas
+    # As emprestadas vêm por último, e nunca são a padrão.
+    return achadas + voicestudio.vozes()
 
 
 def _motor_de(nome: str) -> str:
@@ -115,7 +136,7 @@ def _motor_de(nome: str) -> str:
 
 def pronta(nome: Optional[str] = None) -> bool:
     """A voz já está carregada na memória? (não força o carregamento)"""
-    n = nome or config.VOZ_PIPER
+    n = nome or padrao()
     return n in _carregadas or bool(_kokoro)
 
 
@@ -285,8 +306,13 @@ def sintetizar(texto: str, nome: Optional[str] = None,
     if not texto:
         raise ErroDeFala("Texto vazio.")
 
-    nome = nome or config.VOZ_PIPER
+    nome = nome or padrao()
     ritmo = ritmo or config.PIPER_RITMO
+    if nome.startswith(voicestudio.PREFIXO):
+        try:
+            return voicestudio.falar(texto, nome, ritmo)
+        except voicestudio.Fechado:
+            nome = padrao()  # fechou: ela fala com a própria voz
     motor = _motor_de(nome)
 
     try:

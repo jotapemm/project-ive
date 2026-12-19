@@ -4,15 +4,15 @@
 .caixa {
   position: relative;
   width: 100%;
-  background: var(--item);
-  border: 1px solid var(--borda);
-  border-radius: 14px;
-  padding: 13px 10px 8px;
+  background: var(--painel);
+  border: 1px solid var(--borda-forte);
+  border-radius: var(--raio);
+  padding: 15px 10px 9px;
   transition: border-color .2s ease;
 }
 
 .caixa:focus-within {
-  border-color: color-mix(in srgb, var(--acento) 55%, var(--borda));
+  border-color: var(--roxo-texto);
 }
 
 .caixa textarea {
@@ -22,8 +22,8 @@
   background: transparent;
   border: 0;
   color: var(--texto);
-  caret-color: var(--acento);
-  font-size: 14px;
+  caret-color: var(--roxo);
+  font-size: 16px;
   line-height: 1.5;
   resize: none;
   /* Cresce com o texto. Onde o navegador não souber, rola por dentro. */
@@ -39,7 +39,7 @@
    num aviso que já existia. */
 .recado {
   margin: 8px 6px 0;
-  font-size: 12px;
+  font-size: 13.5px;
   color: var(--fraco);
 }
 
@@ -61,11 +61,11 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 11.5px;
-  padding: 2px 8px;
-  border-radius: 6px;
+  font-size: 13px;
+  padding: 3px 9px;
+  border-radius: 4px;
   border: 1px solid var(--borda);
-  background: var(--painel);
+  background: var(--item);
   color: var(--fraco);
 }
 
@@ -92,19 +92,15 @@
   border: 0;
   background: transparent;
   color: var(--fraco);
-  border-radius: 8px;
+  border-radius: var(--raio-p);
   transition: background-color .16s ease, color .16s ease;
 }
 
 .pe button:hover:not(:disabled) { background: var(--item-quente); color: var(--texto); }
 .pe button:disabled { opacity: .45; }
-.pe button:focus-visible,
-.apresentar button:focus-visible,
-.direto .rolavel:focus-visible { outline: 2px solid var(--acento); outline-offset: 1px; }
-
 .botao {
-  width: 30px;
-  height: 30px;
+  width: 36px;
+  height: 36px;
   flex: none;
   display: grid;
   place-items: center;
@@ -118,9 +114,9 @@
 
 .modo,
 .modelo {
-  height: 30px;
-  padding: 0 8px;
-  font-size: 12px;
+  height: 36px;
+  padding: 0 10px;
+  font-size: 14px;
   white-space: nowrap;
 }
 
@@ -136,12 +132,10 @@
 .modelo svg { width: 14px; height: 14px; flex: none; }
 
 .pe .enviar:not(:disabled),
-.pe .enviar:hover:not(:disabled) { background: var(--acento); color: var(--sobre-acento); }
-.pe .enviar:hover:not(:disabled) { filter: brightness(1.08); }
+.pe .enviar:hover:not(:disabled) { background: var(--texto); color: var(--fundo); }
+.pe .enviar:hover:not(:disabled) { background: #dcdce6; }
 
-.pe .enviar.parar,
-.pe .enviar.parar:hover:not(:disabled) { background: var(--erro); color: #fff; }
-.quadrado { width: 10px; height: 10px; border-radius: 2px; background: currentColor; }
+.quadrado { width: 11px; height: 11px; background: currentColor; }
 
 /* --- menus e lista de comandos --------------------------------------- */
 
@@ -153,13 +147,13 @@
   overflow-y: auto;
   padding: 5px;
   background: var(--item);
-  border: 1px solid var(--item-quente);
-  border-radius: 12px;
+  border: 1px solid var(--borda-forte);
+  border-radius: var(--raio);
   box-shadow: 0 14px 34px -10px rgb(0 0 0 / .5);
   animation: ive-menu .22s cubic-bezier(.22, 1, .36, 1) backwards;
 }
 
-.menu { bottom: calc(100% + 8px); width: 290px; max-width: calc(100vw - 48px); }
+.menu { bottom: calc(100% + 8px); width: 310px; max-width: calc(100vw - 48px); }
 .menu.esquerda { left: 0; }
 .menu.direita { right: 0; }
 .comandos { bottom: calc(100% + 8px); left: 0; right: 0; }
@@ -175,7 +169,7 @@
   gap: 10px;
   padding: 8px 9px;
   color: var(--texto);
-  font-size: 13px;
+  font-size: 14.5px;
   line-height: 1.35;
   text-align: left;
 }
@@ -183,26 +177,26 @@
 .pe .menu button:focus-visible { background: var(--item-quente); outline-offset: -2px; }
 .menu svg { flex: none; margin-top: 1px; color: var(--fraco); }
 .menu span { min-width: 0; overflow-wrap: anywhere; }
-.menu small { display: block; margin-top: 2px; font-size: 11.5px; color: var(--fraco); }
+.menu small { display: block; margin-top: 2px; font-size: 13px; color: var(--fraco); }
 
-.menu .grupo { margin-top: 5px; padding-top: 5px; border-top: 1px solid var(--item-quente); }
+.menu .grupo { margin-top: 5px; padding-top: 5px; border-top: 1px solid var(--borda-forte); }
 
-.menu .certo { color: var(--acento); visibility: hidden; }
+.menu .certo { color: var(--roxo-texto); visibility: hidden; }
 .menu [aria-checked="true"] .certo { visibility: visible; }
 
 .comandos [role="option"] {
   display: flex;
   gap: 14px;
   padding: 8px 10px;
-  border-radius: 8px;
-  font-size: 13px;
+  border-radius: var(--raio-p);
+  font-size: 14.5px;
   cursor: pointer;
 }
 
 .comandos [aria-selected="true"] { background: var(--item-quente); }
-.comandos b { font-weight: 600; min-width: 78px; overflow-wrap: anywhere; }
+.comandos b { font-weight: 600; min-width: 84px; overflow-wrap: anywhere; }
 .comandos span { color: var(--fraco); }
-.comandos p { margin: 0; padding: 8px 10px; font-size: 13px; color: var(--fraco); }
+.comandos p { margin: 0; padding: 8px 10px; font-size: 14px; color: var(--fraco); }
 
 /* --- resultado dos comandos ------------------------------------------ */
 
@@ -228,13 +222,13 @@
 .direto .rolavel {
   overflow-x: auto;
   border: 1px solid var(--borda);
-  border-radius: 10px;
+  border-radius: var(--raio);
 }
 
 .direto table {
   border-collapse: collapse;
   min-width: 100%;
-  font-size: 12.5px;
+  font-size: 14px;
   font-variant-numeric: tabular-nums;
 }
 
@@ -248,10 +242,5 @@
 
 .direto tr:last-child td { border-bottom: 0; }
 .direto th { background: var(--painel); font-weight: 600; }
-.direto .cnpj { font-size: 16px; font-variant-numeric: tabular-nums; }
-
-@media (prefers-reduced-motion: reduce) {
-  .menu,
-  .comandos { animation: none; }
-  .mais svg { transition: none; }
-}
+.direto .cnpj { font: 17px var(--numero); }
+.direto .etiqueta { margin-top: 10px; }

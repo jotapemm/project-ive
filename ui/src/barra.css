@@ -1,0 +1,285 @@
+/* A barra da esquerda (Barra.tsx). Recolhida, sobra a coluna de ícones. */
+
+.barra {
+  position: relative;
+  z-index: 2;
+  flex: none;
+  width: 244px;
+  display: flex;
+  flex-direction: column;
+  padding: 20px 12px 12px;
+  overflow: hidden;
+  background: var(--painel);
+  border-right: 1px solid var(--borda);
+  /* A largura é explícita nos dois estados porque `auto` não anima. */
+  transition: width .38s var(--pouso);
+}
+
+.barra.recolhida { width: 64px; }
+
+.barra header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 36px;
+  margin-bottom: 22px;
+  padding-left: 10px;
+}
+
+.botao-barra {
+  flex: none;
+  width: 39px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: var(--raio-p);
+  background: transparent;
+  color: var(--fraco);
+}
+
+.botao-barra:hover { background: var(--item-quente); color: var(--texto); }
+
+/* Some por opacidade, e só depois deixa de existir para o teclado. */
+.barra .marca,
+.barra .rolagem,
+.barra .linha > span {
+  transition: opacity .18s ease, visibility 0s;
+}
+
+.recolhida .rolagem,
+.recolhida .linha > span:not(.avatar, .icone-mais) {
+  opacity: 0;
+  visibility: hidden;
+}
+
+.recolhida header { padding-left: 0; }
+.recolhida header .marca { display: none; }
+
+.linha {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 38px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: var(--raio-p);
+  background: transparent;
+  color: var(--fraco);
+  text-align: left;
+  white-space: nowrap;
+  transition: background-color .15s, color .2s;
+}
+
+.linha > svg { flex: none; width: 18px; height: 18px; }
+.linha > span { overflow: hidden; text-overflow: ellipsis; }
+.linha:hover,
+.linha.aberta { background: var(--item-quente); color: var(--texto); }
+
+.linha input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  caret-color: var(--roxo);
+}
+
+.linha:focus-within:has(input) { outline: 2px solid var(--roxo-texto); color: var(--texto); }
+
+/* Quadrado, como o pingo da marca. */
+.avatar {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  display: grid;
+  place-items: center;
+  background: var(--borda-forte);
+  color: var(--texto);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+/* --- Novo --------------------------------------------------------------- */
+
+/* O círculo cresce de onde o mouse entrou: o Barra.tsx anota --x e --y. */
+.novo { isolation: isolate; overflow: hidden; color: var(--texto); font-weight: 600; }
+.novo:hover { background: transparent; }
+
+.novo::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  left: var(--x, 50%);
+  top: var(--y, 50%);
+  width: 0;
+  height: 0;
+  border-radius: 50%;
+  background: var(--item-quente);
+  transform: translate(-50%, -50%);
+  transition: width .4s ease, height .4s ease;
+}
+
+/* 560px cobre a diagonal do botão a partir de qualquer ponto dele. */
+.novo:hover::before { width: 560px; height: 560px; }
+
+/* O + é pintado numa caixa só, e em números pares: dois elementos
+   arredondariam para a grade de pixels cada um do seu jeito. */
+.icone-mais {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  background:
+    linear-gradient(currentColor, currentColor) center / 12px 2px no-repeat,
+    linear-gradient(currentColor, currentColor) center / 2px 12px no-repeat;
+}
+
+.novo:hover .icone-mais { animation: ive-mais 1.2s; }
+
+/* Vem para a frente primeiro, e só depois gira. */
+@keyframes ive-mais {
+  0% { transform: scale(1) rotate(0); animation-timing-function: cubic-bezier(.16, 1, .3, 1); }
+  20% { transform: scale(1.35) rotate(0); animation-timing-function: cubic-bezier(.5, 0, .3, 1); }
+  85% { transform: scale(1.35) rotate(360deg); }
+  100% { transform: scale(1) rotate(360deg); }
+}
+
+/* --- conversas ------------------------------------------------------------ */
+
+.barra .rolagem { flex: 1; min-height: 0; margin-top: 24px; overflow-y: auto; }
+
+.barra h2 { padding: 0 11px; font-size: 13px; font-weight: 600; color: var(--fraco); }
+
+.barra .rolagem section + section { margin-top: 20px; }
+
+.item {
+  position: relative;
+  display: block;
+  width: 100%;
+  min-height: 34px;
+  margin-top: 2px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: var(--raio-p);
+  background: transparent;
+  color: var(--fraco);
+  text-align: left;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.item:hover { background: var(--item-quente); color: var(--texto); }
+.item[aria-current="true"] { background: var(--item); color: var(--texto); }
+
+/* A conversa de agora tem o ponto: dá para voltar a ela de qualquer antiga. */
+.item.viva { padding-left: 29px; }
+.item.viva::before { content: ""; position: absolute; left: 11px; top: 50%; width: 7px; height: 7px; margin-top: -3.5px; background: var(--roxo); }
+
+/* A chave do modo avançado: quadrada, como os outros sinais. */
+.linha .chave { position: relative; flex: none; width: 30px; height: 17px; margin-left: auto; border-radius: 4px; background: var(--borda-forte); transition: background-color .2s; }
+.linha .chave::after { content: ""; position: absolute; left: 2px; top: 2px; width: 13px; height: 13px; border-radius: 2px; background: var(--fraco); transition: transform .25s var(--pouso), background-color .2s; }
+[aria-checked="true"] .chave { background: var(--roxo); }
+[aria-checked="true"] .chave::after { background: #fff; transform: translateX(13px); }
+.recolhida .chave { display: none; }
+
+/* --- ajustes --------------------------------------------------------------- */
+
+/* Um painel aberto rola por dentro: os botões de baixo nunca saem da tela. */
+.barra footer {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  gap: 2px;
+  margin: 12px -12px 0;
+  padding: 12px 12px 0;
+  border-top: 1px solid var(--borda);
+}
+
+.ajustes {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  margin-bottom: 8px;
+  padding: 4px 11px 14px;
+  font-size: 14px;
+}
+
+.ajustes h2 { padding: 0; }
+.ajustes p { font-size: 13px; color: var(--fraco); }
+.ajustes code { display: block; margin-top: 6px; overflow-wrap: anywhere; user-select: all; }
+.ajustes label { display: flex; align-items: center; gap: 10px; }
+.ajustes input[type="checkbox"] { flex: none; width: 15px; height: 15px; margin: 0; }
+.ajustes input[type="range"] { flex: 1; min-width: 0; }
+.ajustes .ritmo b { font: 500 13px var(--numero); }
+
+.ajustes select,
+.testar {
+  width: 100%;
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--borda-forte);
+  border-radius: var(--raio-p);
+  background: var(--painel);
+}
+
+.testar { font-weight: 600; }
+.testar:hover { background: var(--item-quente); }
+
+/* Estreita: aberta, a barra passa por cima em vez de espremer a conversa. */
+@media (max-width: 760px) {
+  .barra:not(.recolhida) {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 260px;
+    box-shadow: 24px 0 48px -12px rgb(0 0 0 / .7);
+  }
+  .barra:not(.recolhida) + .principal { margin-left: 64px; }
+}
+
+.barra header, .barra .linha, .barra footer > * { flex: none; }
+.barra footer > .paineis, .barra footer > .conexoes { flex: 0 1 auto; min-height: 0; }
+.paineis { overflow-y: auto; }
+
+.ajustes + .ajustes { padding-top: 14px; border-top: 1px solid var(--borda); }
+.ajustes .atalho { display: grid; gap: 6px; }
+
+.atalho button {
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--borda-forte);
+  border-radius: var(--raio-p);
+  background: var(--painel);
+  font: 500 13px var(--numero);
+  text-align: left;
+}
+
+.atalho button:hover { background: var(--item-quente); }
+
+/* --- conexões --------------------------------------------------------------- */
+
+.conexoes { display: flex; flex-direction: column; }
+.conexoes ul { display: grid; gap: 12px; min-height: 0; margin: 0; padding: 0; list-style: none; overflow-y: auto; }
+.conexoes li { position: relative; }
+.conexoes h2, .conexoes .testar { flex: none; }
+.conexoes .sinal { font-weight: 600; }
+.conexoes em { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.conexoes li p { margin: 1px 0 0 15px; }
+
+.linha .faltam {
+  margin-left: auto;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 5px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--borda-forte);
+  border-radius: 4px;
+  font: 600 12px var(--numero);
+  color: var(--texto);
+}
+
+.recolhida .faltam { display: none; }

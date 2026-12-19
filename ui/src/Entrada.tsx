@@ -38,7 +38,7 @@ export function Entrada({ aoEntrar }: { aoEntrar: (nome: string) => void }) {
     <div className="entrada">
       <section className="entrada-lado">
         <div className="entrada-miolo">
-          <Marca altura={52} />
+          <Marca altura={52} viva />
           <h1>Entre para começar</h1>
 
           <div className="entrada-cartao">

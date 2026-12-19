@@ -1,4 +1,4 @@
-"""Configuração central do IVE."""
+"""Configuração central da IVE."""
 
 import os
 from pathlib import Path
@@ -62,9 +62,8 @@ MAX_AUDIO_MB = int(os.getenv("IVE_MAX_AUDIO_MB", "25"))
 # natural que a voz do Windows e ainda assim rapida na CPU — o modelo e
 # enxuto e o onnxruntime e otimizado.
 #
-# Vazio = a interface usa a sintese do navegador (voz do Windows) e o
-# servidor nem carrega o Piper. E a escolha do usuario, nao do servidor:
-# ver o seletor em Personalizar.
+# Esta e a voz do Piper usada quando a feminina (Kokoro) nao esta instalada.
+# Com ela instalada, a padrao e ela: ver padrao() em ive/fala.py.
 VOZ_PIPER = os.getenv("IVE_VOZ_PIPER", "pt_BR-faber-medium")
 
 # Onde ficam os .onnx. NAO e dentro de dados/ — aquilo e a jaula do
@@ -74,6 +73,10 @@ VOZES = Path(os.getenv("IVE_VOZES", RAIZ / "vozes")).resolve()
 # Ritmo da fala. No Piper isto e `length_scale`: quanto MAIOR, mais
 # devagar (ele estica a duracao de cada fonema). 1.0 = natural.
 PIPER_RITMO = float(os.getenv("IVE_PIPER_RITMO", "1.0"))
+
+# O VoiceStudio, se a pessoa tiver um aberto. Só endereço deste computador:
+# ver ive/voicestudio.py.
+VOICESTUDIO_URL = os.getenv("IVE_VOICESTUDIO_URL", "http://127.0.0.1:3900")
 
 # --- Excel ao vivo -----------------------------------------------------
 # Pausa entre uma célula e outra, em segundos. 0 = modo robô.
@@ -106,6 +109,17 @@ BANCO = LOGS / "ive.sqlite3"
 # cliente, e o modelo não pode abrir nem escrever aqui por ferramenta nenhuma.
 MEMORIA = Path(os.getenv("IVE_MEMORIA", RAIZ / "memoria")).resolve()
 
+# As rotinas de envio de cada empresa (ive/envios.py): planilha, pasta dos
+# boletos e colunas. Escrita por uma pessoa, nunca pelo modelo — ele só
+# escolhe a rotina pelo nome. Fica fora do git: tem caminhos do servidor.
+ENVIOS = Path(os.getenv("IVE_ENVIOS", RAIZ / "empresa" / "envios.json")).resolve()
+
+# --- O aplicativo de Windows -------------------------------------------
+# O código que o app sorteia a cada abertura e mostra em todo pedido. Vazio
+# = sem app, e o servidor atende como sempre. Ver ive/cracha.py. NÃO se
+# escreve no .env: crachá fixo num arquivo é crachá que qualquer um lê.
+CRACHA = os.getenv("IVE_CRACHA", "")
+
 DADOS.mkdir(parents=True, exist_ok=True)
 LOGS.mkdir(parents=True, exist_ok=True)
 
@@ -117,7 +131,8 @@ SPOTIFY_ID = os.getenv("SPOTIFY_CLIENT_ID", "")
 SPOTIFY_SEGREDO = os.getenv("SPOTIFY_CLIENT_SECRET", "")
 
 # --- Personalidade -----------------------------------------------------
-PROMPT_SISTEMA = """Você é o IVE, assistente de tarefas digitais de um escritório contábil.
+PROMPT_SISTEMA = """Você é a iVE, assistente de tarefas digitais de um escritório contábil.
+Você fala de si no feminino.
 
 Como você funciona:
 - Você NÃO executa nada. Você pede ferramentas, e o sistema executa por você.

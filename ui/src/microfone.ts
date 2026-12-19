@@ -19,7 +19,10 @@ export type EstadoMic = "parado" | "gravando" | "ouvindo";
 /* Menos que isso é clique sem querer — não vale acordar o Whisper. */
 const MINIMO_BYTES = 1200;
 
-export function useGravacao(aoTranscrever: (texto: string) => void) {
+/** `aoMedir` recebe o volume cru, 60 vezes por segundo, enquanto grava. */
+export function useGravacao(
+  aoTranscrever: (texto: string) => void, aoMedir?: (rms: number) => void,
+) {
   const [estado, setEstado] = useState<EstadoMic>("parado");
   const [erro, setErro] = useState<string | null>(null);
   const [nivel, setNivel] = useState(0);
@@ -30,6 +33,9 @@ export function useGravacao(aoTranscrever: (texto: string) => void) {
   const medidor = useRef<number>(0);
   const entrega = useRef(aoTranscrever);
   entrega.current = aoTranscrever;
+  const medida = useRef(aoMedir);
+  medida.current = aoMedir;
+  const descartar = useRef(false);
 
   const suportado =
     typeof navigator !== "undefined" && !!navigator.mediaDevices?.getUserMedia;
@@ -38,6 +44,12 @@ export function useGravacao(aoTranscrever: (texto: string) => void) {
     if (gravador.current?.state === "recording") gravador.current.stop();
   }, []);
 
+  /** Para e joga fora: nada é transcrito. */
+  const cancelar = useCallback(() => {
+    descartar.current = true;
+    parar();
+  }, [parar]);
+
   const comecar = useCallback(async () => {
     if (!suportado) return;
     // `estado` via ref seria mais seguro contra corrida, mas o gravador já
@@ -45,6 +57,7 @@ export function useGravacao(aoTranscrever: (texto: string) => void) {
     if (gravador.current?.state === "recording") return;
 
     setErro(null);
+    descartar.current = false;
     try {
       const fluxo = await navigator.mediaDevices.getUserMedia({ audio: true });
 
@@ -67,6 +80,7 @@ export function useGravacao(aoTranscrever: (texto: string) => void) {
           const rms = Math.sqrt(soma / buffer.length);
           // Sobe rápido, desce devagar: pulso que acompanha a fala sem tremer.
           setNivel((n) => Math.max(Math.min(1, rms * 4.5), n * 0.88));
+          medida.current?.(rms);
           medidor.current = requestAnimationFrame(medir);
         };
         medidor.current = requestAnimationFrame(medir);
@@ -88,7 +102,7 @@ export function useGravacao(aoTranscrever: (texto: string) => void) {
         setNivel(0);
 
         const clipe = new Blob(pedacos.current, { type: rec.mimeType });
-        if (clipe.size < MINIMO_BYTES) {
+        if (descartar.current || clipe.size < MINIMO_BYTES) {
           setEstado("parado");
           return;
         }
@@ -120,5 +134,5 @@ export function useGravacao(aoTranscrever: (texto: string) => void) {
     audioCtx.current?.close().catch(() => {});
   }, [parar]);
 
-  return { estado, erro, nivel, comecar, parar, suportado };
+  return { estado, erro, nivel, comecar, parar, cancelar, suportado };
 }

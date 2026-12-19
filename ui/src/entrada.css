@@ -1,9 +1,7 @@
 /*
  * A entrada, igual à /entrar da landing: cartão, linha e buraco negro.
  *
- * Tudo sai dos tokens do estilo.css — --fundo, --texto, --acento e as
- * misturas. Trocar a cor em Personalizar repinta esta tela junto com o
- * resto, sem nenhuma cor escrita à mão aqui.
+ * As cores saem todas das variáveis do estilo.css.
  */
 
 .entrada {
@@ -39,10 +37,12 @@
 
 .entrada-miolo h1 {
   margin: 0;
-  font-size: clamp(1.5rem, 3.4vw, 2.1rem);
-  font-weight: 700;
-  letter-spacing: -0.03em;
-  line-height: 1.1;
+  font-size: clamp(30px, 3.6vw, 42px);
+  font-weight: 800;
+  font-stretch: 80%;
+  letter-spacing: -.02em;
+  word-spacing: .05em;
+  line-height: 1.05;
 }
 
 .entrada-cartao {
@@ -52,8 +52,8 @@
   width: 100%;
   padding: 22px;
   border: 1px solid var(--borda);
-  border-radius: 16px;
-  background: color-mix(in srgb, var(--painel) 72%, transparent);
+  border-radius: var(--raio);
+  background: var(--painel);
 }
 
 /* --- botões de conta -------------------------------------------------- */
@@ -65,28 +65,27 @@
   gap: 10px;
   width: 100%;
   padding: 11px 14px;
-  border: 1px solid var(--borda);
-  border-radius: 0;
-  background: var(--item);
+  border: 1px solid var(--borda-forte);
+  border-radius: var(--raio-p);
+  background: transparent;
   color: var(--texto);
-  font-size: 13.5px;
+  font-size: 15px;
+  font-weight: 600;
   cursor: pointer;
   transition: background-color .18s ease, border-color .18s ease;
 }
 
 .conta:hover:not(:disabled) {
   background: var(--item-quente);
-  border-color: color-mix(in srgb, var(--fundo) 70%, var(--texto));
 }
 
 .conta.forte {
-  background: #f4f4f9;
-  border-color: #f4f4f9;
-  color: #0d0d15;
-  font-weight: 700;
+  background: var(--texto);
+  border-color: var(--texto);
+  color: var(--fundo);
 }
 
-.conta.forte:hover { background: #ffffff; }
+.conta.forte:hover:not(:disabled) { background: #dcdce6; }
 
 /* --- "ou" com régua dos dois lados ------------------------------------ */
 
@@ -94,10 +93,8 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  color: var(--apagado);
-  font-size: 11px;
-  letter-spacing: .14em;
-  text-transform: uppercase;
+  color: var(--fraco);
+  font-size: 14px;
   margin: 2px 0;
 }
 
@@ -121,33 +118,27 @@
 .entrada-provisorio input {
   width: 100%;
   padding: 11px 14px;
-  border: 1px solid var(--borda);
-  border-radius: 10px;
-  background: var(--painel);
+  border: 1px solid var(--borda-forte);
+  border-radius: var(--raio-p);
+  background: var(--fundo);
   color: var(--texto);
+  caret-color: var(--roxo);
   font: inherit;
-  font-size: 13.5px;
+  font-size: 15px;
 }
 
 .entrada-aviso {
   margin: 0;
   min-height: 1.3em;
-  font-size: 12px;
+  font-size: 13.5px;
   line-height: 1.3;
-  color: var(--alerta);
+  color: var(--texto);
 }
 
 .entrada-email input::placeholder,
 .entrada-provisorio input::placeholder {
-  color: color-mix(in srgb, var(--apagado) 70%, var(--fundo));
-}
-
-.entrada-email input:focus-visible,
-.entrada-provisorio input:focus-visible,
-.conta:focus-visible,
-.entrada-provisorio button:focus-visible {
-  outline: 2px solid var(--acento);
-  outline-offset: 2px;
+  color: var(--apagado);
+  opacity: 1;
 }
 
 /* --- a porta dos fundos ----------------------------------------------- */
@@ -162,9 +153,9 @@
 
 .entrada-provisorio p {
   margin: 0 0 9px;
-  font-size: 12.5px;
+  font-size: 14.5px;
   line-height: 1.5;
-  color: var(--apagado);
+  color: var(--fraco);
 }
 
 .entrada-provisorio form {
@@ -178,11 +169,12 @@
   flex: none;
   padding: 10px 16px;
   border: 0;
-  border-radius: 0;
-  background: var(--acento);
-  color: var(--sobre-acento);
+  border-radius: var(--raio-p);
+  background: var(--texto);
+  color: var(--fundo);
   font: inherit;
-  font-size: 13.5px;
+  font-size: 15px;
+  font-weight: 600;
   cursor: pointer;
 }
 
@@ -193,8 +185,8 @@
 
 .entrada-rodape {
   margin: 0;
-  font-size: 11px;
-  color: color-mix(in srgb, var(--apagado) 75%, var(--fundo));
+  font-size: 13px;
+  color: var(--apagado);
 }
 
 /* --- o céu ------------------------------------------------------------ */
@@ -205,8 +197,8 @@
   /* Fundo de reserva: se a GPU não der conta, sobra isto e não um buraco. */
   background:
     radial-gradient(60% 60% at 50% 45%,
-      color-mix(in srgb, var(--acento) 16%, transparent), transparent 70%),
-    #05050a;
+      color-mix(in srgb, var(--roxo) 16%, transparent), transparent 70%),
+    var(--fundo);
 }
 
 .vazio {

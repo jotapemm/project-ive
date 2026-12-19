@@ -1,0 +1,108 @@
+/* A conversa por voz (ModoVoz.tsx): só ela na tela, ouvindo. */
+
+.modo-voz {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--fundo);
+  /* A tela inteira é o botão de falar. */
+  cursor: pointer;
+  user-select: none;
+  animation: ive-entra-voz .5s var(--pouso);
+}
+
+@keyframes ive-entra-voz {
+  from { opacity: 0; }
+}
+
+.sair-voz {
+  position: absolute;
+  z-index: 1;
+  top: 18px;
+  right: 18px;
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: var(--raio-p);
+  background: transparent;
+  color: var(--fraco);
+}
+
+.sair-voz:hover { background: var(--item-quente); color: var(--texto); }
+
+.palco-voz {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 56px 24px 16px;
+  overflow-y: auto;
+  text-align: center;
+}
+
+/* Centraliza sem cortar o topo quando o cartão é maior que a tela. */
+.palco-voz::before,
+.palco-voz::after { content: ""; flex: 1; }
+
+/* O tamanho vem no atributo; aqui só a passagem de um para o outro. */
+.palco-voz .rosto { transition: width .45s var(--pouso), height .45s var(--pouso); margin-bottom: 14px; }
+
+.palco-voz h1 {
+  font-size: clamp(32px, 4.4vw, 48px);
+  font-weight: 800;
+  font-stretch: 80%;
+  line-height: 1.02;
+  letter-spacing: -.02em;
+  word-spacing: .05em;
+  text-wrap: balance;
+}
+
+.palco-voz .dito { max-width: 56ch; color: var(--fraco); }
+.resposta-voz { max-width: 60ch; font-size: 19px; line-height: 1.5; text-wrap: pretty; white-space: pre-wrap; }
+
+/* Com um cartão, quem manda é ele: o resto encolhe para os botões caberem. */
+.com-cartao .palco-voz { gap: 8px; padding-top: 28px; }
+.com-cartao .palco-voz .rosto { margin-bottom: 6px; }
+.com-cartao .palco-voz h1 { font-size: 30px; }
+.com-cartao .dito { max-width: min(640px, 100%); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+/* O cartão é para ler e clicar: nele o mouse não grava. */
+.palco-voz .cartao {
+  width: min(640px, 100%);
+  margin: 4px 0 0;
+  text-align: left;
+  cursor: default;
+  user-select: text;
+}
+
+.pe-voz {
+  display: grid;
+  place-items: center;
+  min-height: 84px;
+  padding: 0 24px 22px;
+  color: var(--fraco);
+  text-align: center;
+}
+
+.parar-voz {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 42px;
+  padding: 0 20px;
+  border: 1px solid var(--borda-forte);
+  border-radius: var(--raio-p);
+  background: transparent;
+  color: var(--texto);
+  font-weight: 600;
+}
+
+.parar-voz:hover { background: var(--item-quente); }
+.parar-voz .quadrado { width: 11px; height: 11px; background: currentColor; }
+
+.modo-voz .da-caixa { display: none; }

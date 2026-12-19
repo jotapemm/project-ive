@@ -10,9 +10,10 @@ O desenho, em três peças:
 
     thread    o turno roda numa thread separada; quando precisa da pessoa,
               ela dorme esperando a resposta (ou o PARAR)
-    eventos   tudo o que acontece vira um evento numerado numa lista: a
-              trilha, o plano, a pergunta, a resposta. A tela lê a lista
-              pelo número (ver /sessoes/{id}/eventos, que é SSE)
+    eventos   tudo o que acontece vira um evento numerado numa lista: o
+              pedido, a trilha, o plano, a pergunta, a ferramenta em uso, a
+              resposta. A tela lê a lista pelo número (ver
+              /sessoes/{id}/eventos, que é SSE)
     cadeado   uma Condition protege estado, eventos e a pergunta pendente.
               Quem espera (a thread, o SSE) dorme nela; quem muda acorda
               todo mundo com notify_all()
@@ -59,6 +60,20 @@ class AnexoRecusado(Exception):
         self.status = status
 
 
+# Segundos entre uma contagem e outra na tela.
+CADENCIA = 0.15
+
+# Como começa o pedido que leva arquivos. Vai para o modelo e para o log.
+COM_ANEXOS = "Arquivos que anexei nesta mensagem (na pasta de dados):"
+
+
+def sem_anexos(pedido: str) -> str:
+    """O pedido como a pessoa escreveu, sem os arquivos que foram na frente."""
+    if pedido.startswith(COM_ANEXOS):
+        return pedido.partition("\n\n")[2]
+    return modo_conversa.sem_anexos(pedido)
+
+
 @dataclass
 class _Pergunta:
     id: int
@@ -84,6 +99,7 @@ class Sessao:
         self._anexos: list[str] = []      # chegaram e ainda não foram mencionados
         self._parar = threading.Event()
         self._thread: Optional[threading.Thread] = None
+        self._contou = 0.0                # quando saiu a última contagem
 
         self._tarefa = loop.Tarefa(
             usuario=usuario,
@@ -93,6 +109,12 @@ class Sessao:
             decidir_plano=self._decidir_plano,
             ao_vivo=lambda t: self._emitir({"tipo": "trilha", "texto": t}),
             ao_plano=lambda p: self._emitir({"tipo": "plano", "plano": p.para_dict()}),
+            ao_usar=lambda nome, fase, passo: self._emitir(
+                {"tipo": "ferramenta", "nome": nome, "fase": fase, "passo": passo}),
+            ao_contar=self._contar,
+            ao_tabelar=lambda nome, resultado: self._emitir(
+                {"tipo": "dados", "nome": nome, "resultado": resultado}),
+            ao_lembrar=lambda t: self._emitir({"tipo": "lembrou", "texto": t}),
             parar=self._parar,
             sessao=self.id,
         )
@@ -108,15 +130,25 @@ class Sessao:
         with self._cond:
             # O número é a posição na lista: é o que a tela manda de volta
             # ao reconectar ("já vi até o 41, me dá do 42 pra frente").
-            self._eventos.append({"n": len(self._eventos), **evento})
+            self._eventos.append({"n": len(self._eventos), "t": round(time.time(), 3), **evento})
             self._cond.notify_all()
+
+    def _contar(self, feitos: int, total: int, oque: str) -> None:
+        # Uma planilha de mil linhas não vira mil eventos: a tela não lê mais
+        # que alguns por segundo. O último sempre sai, senão pararia em 98%.
+        agora = time.monotonic()
+        if 0 < feitos < total and agora - self._contou < CADENCIA:
+            return
+        self._contou = agora
+        self._emitir({"tipo": "andamento", "feitos": feitos, "total": total, "oque": oque})
 
     def _mudar_estado(self, novo: str) -> None:
         with self._cond:
             self._estado = novo
             self._emitir({"tipo": "estado", "estado": novo})
 
-    def eventos_desde(self, n: int, espera: float = 15.0) -> tuple[list[dict], bool]:
+    def eventos_desde(self, n: int, espera: float = 15.0,
+                      seguir: bool = False) -> tuple[list[dict], bool]:
         """
         Os eventos de número >= n. Se não houver nenhum, espera até `espera`
         segundos por um.
@@ -125,12 +157,17 @@ class Sessao:
         (pronta ou encerrada) e não há evento depois destes. As duas coisas
         são olhadas sob o MESMO cadeado — olhar uma, soltar, e olhar a outra
         deixaria escapar um evento que chegasse no meio.
+
+        `seguir` é de quem acompanha a conversa inteira, e não um turno só:
+        aí só o encerramento acaba. É como a ilha e a janela ficam iguais,
+        mesmo quando o pedido foi feito na outra.
         """
         prazo = time.monotonic() + espera
         with self._cond:
             while True:
                 novos = self._eventos[max(n, 0):]
-                parada = self._estado in ("pronta", "encerrada")
+                parada = self._estado == "encerrada" or (
+                    self._estado == "pronta" and not seguir)
                 if novos or parada:
                     return list(novos), parada
                 restante = prazo - time.monotonic()
@@ -147,9 +184,11 @@ class Sessao:
                 raise SessaoOcupada("A sessão foi encerrada. Abra outra.")
             if self._estado in ("rodando", "esperando_voce"):
                 raise SessaoOcupada(
-                    "A IVE ainda está trabalhando no pedido anterior. "
+                    "A iVE ainda está trabalhando no pedido anterior. "
                     "Espere terminar ou aperte Parar."
                 )
+            # Como a pessoa escreveu: o que vai para o modelo ganha os anexos.
+            self._emitir({"tipo": "pedido", "texto": texto})
             anexos, self._anexos = self._anexos, []
             # A pessoa falou de novo: os dois freios se soltam aqui, e só
             # aqui. Quem é freado nunca solta o próprio freio.
@@ -184,8 +223,7 @@ class Sessao:
             conversa = forcado
         if anexos:
             lista = "\n".join(f"- {c}" for c in anexos)
-            texto = (f"Arquivos que anexei nesta mensagem (na pasta de dados):\n"
-                     f"{lista}\n\n{texto}")
+            texto = f"{COM_ANEXOS}\n{lista}\n\n{texto}"
         return texto, conversa
 
     def _rodar(self, texto: str, anexos: list[str], forcado: bool) -> None:
@@ -352,6 +390,13 @@ def obter(id: str) -> Sessao:
     """KeyError se não existir — a rota transforma em 404."""
     with _trava:
         return _SESSOES[id]
+
+
+def abertas() -> list[dict]:
+    with _trava:
+        lista = list(_SESSOES.values())
+    # Fora do cadeado: `estado` pega o cadeado da sessão.
+    return [{"id": s.id, "estado": s.estado, "eventos": len(s._eventos)} for s in lista]
 
 
 def encerrar(id: str) -> None:

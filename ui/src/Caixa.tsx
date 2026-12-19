@@ -14,18 +14,10 @@ import { ACEITOS, escolherDaPasta, MAXIMO } from "./anexos";
 import { arquivosPara, comandosPara, lerComando, type Comando } from "./comandos";
 import { Menu } from "./Menu";
 import { soltarOnda } from "./mar";
+import { olharPara } from "./cara";
 import { MODOS } from "./Plano";
+import { Traco } from "./Traco";
 import "./caixa.css";
-
-/** Ícone de traço. Todos na mesma grade e espessura, para parecerem família. */
-function Traco({ d, className }: { d: string; className?: string }) {
-  return (
-    <svg className={className} width="16" height="16" viewBox="0 0 24 24" fill="none"
-      stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      <path d={d} />
-    </svg>
-  );
-}
 
 const MAIS = "M12 5v14M5 12h14";
 const CLIPE = "M21.4 11 12.2 20.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.9l8.4-8.4";
@@ -61,7 +53,7 @@ export function Caixa({
   aoAnexar,
   aoParar,
   aoEntrarNaVoz,
-  inicial = "",
+  ditado,
 }: {
   modelos: api.Modelo[];
   modelo: api.Modelo | null;
@@ -75,7 +67,7 @@ export function Caixa({
   aoAbrirModelos: () => void;
   aoTrocarModelo: (m: api.Modelo) => void;
   aoTrocarModo: (m: api.Modo) => void;
-  /** Ligado: a IVE responde e interpreta, sem ferramenta nenhuma. */
+  /** Ligado: a iVE responde e interpreta, sem ferramenta nenhuma. */
   soConversa: boolean;
   aoTrocarConversa: (ligado: boolean) => void;
   aoEnviar: (t: string) => void;
@@ -84,10 +76,13 @@ export function Caixa({
   aoAnexar: (arquivos: File[]) => Promise<number>;
   aoParar: () => void;
   aoEntrarNaVoz: (rascunho: string) => void;
-  /** O que já vem escrito: a pergunta da landing, ou o rascunho de antes da voz. */
-  inicial?: string;
+  /**
+   * Texto que alguém pôs na caixa: a pergunta da landing, o rascunho de antes
+   * da voz, uma rotina. `n` muda a cada vez, para a mesma rotina valer de novo.
+   */
+  ditado: { texto: string; n: number };
 }) {
-  const [texto, setTexto] = useState(inicial);
+  const [texto, setTexto] = useState(ditado.texto);
   const [menu, setMenu] = useState<"mais" | "modelo" | null>(null);
   const [recado, setRecado] = useState("");
   const area = useRef<HTMLTextAreaElement>(null);
@@ -104,12 +99,14 @@ export function Caixa({
    * deixa o cursor no começo da frase, o que é o oposto do esperado.
    */
   useEffect(() => {
-    if (!inicial) return;
+    if (!ditado.texto) return;
+    setTexto(ditado.texto);
     const el = area.current;
     if (!el) return;
     el.focus();
-    el.setSelectionRange(inicial.length, inicial.length);
-  }, [inicial]);
+    // Depois de o React pôr o texto novo no campo.
+    requestAnimationFrame(() => el.setSelectionRange(ditado.texto.length, ditado.texto.length));
+  }, [ditado.n]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // O recado fala dos anexos: quando eles vão embora (enviou, conversa nova,
   // outro modelo), ele vai junto.
@@ -205,10 +202,12 @@ export function Caixa({
     setRecado(partes.join(" "));
   }
 
-  /** Um anel no fundo, mais ou menos onde a letra caiu. Exatidão não faz falta. */
+  /** Um anel no fundo e o olhar dela, mais ou menos onde a letra caiu. */
   function anel(el: HTMLTextAreaElement) {
     const r = el.getBoundingClientRect();
-    soltarOnda(r.left + ((el.selectionStart * 7) % Math.max(r.width, 1)), r.top + r.height / 2);
+    const x = r.left + ((el.selectionStart * 7) % Math.max(r.width, 1)), y = r.top + r.height / 2;
+    soltarOnda(x, y);
+    olharPara(x, y);
   }
 
   const fecharMenu = (volta: React.RefObject<HTMLButtonElement | null>) => (voltar: boolean) => {
@@ -302,7 +301,7 @@ export function Caixa({
           }
         }}
         placeholder="Escreva o que precisa, ou / para os comandos"
-        aria-label="Mensagem para a IVE"
+        aria-label="Mensagem para a iVE"
         aria-autocomplete="list"
         aria-controls={opcoes.length > 0 ? lista : undefined}
         aria-activedescendant={opcoes.length > 0 ? `${lista}-${marcado}` : undefined}
@@ -449,8 +448,8 @@ export function Caixa({
           {/* Enquanto a IVE trabalha, o enviar vira o freio. O PARAR nega
               a pergunta pendente e segura o Excel no meio do lote. */}
           {rodando ? (
-            <button className="botao enviar parar" onClick={aoParar} title="Parar a IVE"
-              aria-label="Parar a IVE">
+            <button className="botao enviar parar" onClick={aoParar} title="Parar a iVE"
+              aria-label="Parar a iVE">
               <span className="quadrado" />
             </button>
           ) : (

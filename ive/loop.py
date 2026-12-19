@@ -1,5 +1,5 @@
 """
-O loop do agente. Este é o miolo do IVE.
+O loop do agente. Este é o miolo da IVE.
 
     1. manda pro motor: a conversa + cardápio de ferramentas
     2. motor responde texto OU pede ferramenta
@@ -20,13 +20,17 @@ nuvem e pro modelo rodando no seu PC.
 """
 
 import json
+import re
 import threading
 import time
+from datetime import date
 from typing import Any, Callable, Optional
 
-from . import aprovacao, config, conversa as modo_conversa, logdb, motores, plano, receitas, registry
+from . import (andamento, aprovacao, config, conversa as modo_conversa, logdb,
+               motores, plano, receitas, registry)
 from .motores import Chamada, ErroDeMotor
 from .seguranca import CaminhoRecusado
+from .texto import MESES
 from . import tools  # noqa: F401  (import registra as ferramentas)
 
 # Nome antigo, mantido porque main.py e servidor.py importam por ele.
@@ -37,7 +41,7 @@ PAREI = "Parei a pedido da pessoa."
 # O que volta pro modelo pelas chamadas que um defeito da própria IVE
 # deixou sem resposta. "Pode não ter terminado" porque a que estava
 # rodando quando estourou talvez tenha feito parte do serviço.
-ERRO_NO_LOTE = ("Não concluída: um erro interno da IVE interrompeu o lote "
+ERRO_NO_LOTE = ("Não concluída: um erro interno da iVE interrompeu o lote "
                 "({erro}). Pode não ter terminado; confira antes de repetir.")
 
 # O que volta pro modelo depois de propor_plano. É texto fixo, e não
@@ -60,6 +64,19 @@ PLANO_RECUSADO = ("A pessoa não aprovou o plano. Motivo: {motivo}. Não escreva
                   "nada; ajuste o plano ou pergunte.")
 
 
+DIAS = ("segunda-feira", "terça-feira", "quarta-feira", "quinta-feira",
+        "sexta-feira", "sábado", "domingo")
+
+
+def _hoje() -> date:
+    return date.today()
+
+
+def _por_extenso(d: date) -> str:
+    mes = MESES[d.month - 1].replace("marco", "março")
+    return f"{DIAS[d.weekday()]}, {d.day} de {mes} de {d.year}"
+
+
 class Tarefa:
     """
     Uma conversa com a IVE. Cada `turno()` é uma fala da pessoa.
@@ -72,6 +89,12 @@ class Tarefa:
     ao_vivo:        callback de progresso (print, fila de eventos...).
     ao_plano:       recebe o plano assim que ele chega, antes da decisão —
                     é como a tela mostra o plano pra pessoa ler.
+    ao_usar:        (nome, "comecou"|"terminou", número do passo ou None) em
+                    volta de cada ferramenta que roda de verdade. Recusada e
+                    propor_plano não contam.
+    ao_contar:      (feitos, total, o quê), de ferramenta que sabe contar.
+    ao_tabelar:     (nome, resultado) de ferramenta marcada com tabela=True.
+    ao_lembrar:     o pedido antigo parecido com este, quando há uma receita.
     parar:          o botão PARAR. Conferido antes de cada ida ao modelo e
                     antes de cada ferramenta.
     sessao:         id da sessão, pra juntar os turnos no log.
@@ -85,6 +108,10 @@ class Tarefa:
                  decidir_plano: Optional[aprovacao.PortaoDePlano] = None,
                  ao_vivo: Optional[Callable[[str], None]] = None,
                  ao_plano: Optional[Callable[[plano.Plano], None]] = None,
+                 ao_usar: Optional[Callable[[str, str, Optional[int]], None]] = None,
+                 ao_contar: Optional[Callable[[int, int, str], None]] = None,
+                 ao_tabelar: Optional[Callable[[str, Any], None]] = None,
+                 ao_lembrar: Optional[Callable[[str], None]] = None,
                  parar: Optional[threading.Event] = None,
                  sessao: Optional[str] = None,
                  modelo: Optional[str] = None) -> None:
@@ -94,6 +121,10 @@ class Tarefa:
         self._autorizar = portao or aprovacao.negar_tudo
         self._decidir_plano = decidir_plano or aprovacao.recusar_plano
         self._ao_plano = ao_plano or (lambda _: None)
+        self._ao_usar = ao_usar or (lambda _nome, _fase, _passo: None)
+        self._ao_contar = ao_contar or (lambda _feitos, _total, _oque: None)
+        self._ao_tabelar = ao_tabelar or (lambda _nome, _resultado: None)
+        self._ao_lembrar = ao_lembrar or (lambda _texto: None)
         self._parar = parar or threading.Event()
 
         # Escolhido aqui, e não no turno: motor mal configurado aparece
@@ -109,6 +140,7 @@ class Tarefa:
         # O que a conversa ensina. Quem usa, no fim, é a Sessao.
         self.giros: list[receitas.Giro] = []
         self._falas: list[str] = []          # desde o último plano aprovado
+        self._dia = ""  # o último dia que contei ao modelo
         self._lembradas: set[str] = set()    # receita não se repete na conversa
 
     # --- um turno --------------------------------------------------------
@@ -134,6 +166,11 @@ class Tarefa:
         else:
             self._falas.append(texto)
             texto = self._com_lembranca(texto, execucao_id)
+        # Sem isto o modelo chuta o mês de "esse mês". Vai junto do pedido, e
+        # não no prompt: a janela pode ficar aberta de um dia para o outro.
+        if (dia := _por_extenso(_hoje())) != self._dia:
+            self._dia = dia
+            texto = f"{texto}\n\n[Hoje é {dia}.]"
 
         # O histórico vive enquanto a conversa viver. Acabou a sessão,
         # some da conversa. O que ficou no log ela busca com
@@ -284,6 +321,8 @@ class Tarefa:
         self._lembradas.add(lembranca)
         # No log, para dar para responder "de onde ela tirou isso?".
         logdb.registrar_chamada(execucao_id, "(receita)", {}, lembranca)
+        # A receita guarda lacunas ("os conferidos de {mes}"): na tela, um "…".
+        self._ao_lembrar(re.sub(r"\{\w+\}", "…", receita["pedidos"][-1]))
         return f"{texto}\n\n{lembranca}"
 
     # --- uma chamada -----------------------------------------------------
@@ -306,17 +345,23 @@ class Tarefa:
                 self._aviso(f"    ⛔ recusado: {negacao}")
                 saida, erro = {"erro": negacao}, negacao
             else:
-                saida, erro = self._executar(chamada)
+                passo = plano.passo_de(self.plano, chamada.nome, chamada.entrada)
+                self._ao_usar(chamada.nome, "comecou", passo)
+                with andamento.ouvindo(self._ao_contar):
+                    saida, erro = self._executar(chamada)
+                self._ao_usar(chamada.nome, "terminou", passo)
                 if erro:
                     self._aviso(f"    ✗ {erro}")
+                elif registry.eh_tabela(chamada.nome):
+                    self._ao_tabelar(chamada.nome, saida)
 
         if self.plano is not None and self.giros and chamada.nome != plano.NOME:
             self.giros[-1].chamadas.append((chamada.nome, chamada.entrada, saida, erro))
 
         ms = int((time.time() - inicio) * 1000)
         logdb.registrar_chamada(execucao_id, chamada.nome, chamada.entrada,
-                                saida, erro, ms)
-        return chamada, saida, erro is not None
+                                saida, erro, ms, inteira=registry.eh_tabela(chamada.nome))
+        return chamada, registry.para_o_modelo(chamada.nome, saida), erro is not None
 
     def _propor(self, entrada: dict, execucao_id: int) -> tuple[dict, Optional[str]]:
         """O modelo propôs um plano. Mostra, pede a decisão, vira (ou não) contrato."""

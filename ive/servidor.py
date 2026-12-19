@@ -1,5 +1,5 @@
 """
-Servidor HTTP do IVE — a costura entre o Python e a interface.
+Servidor HTTP da IVE — a costura entre o Python e a interface.
 
 Duas famílias de rota, e a diferença entre elas é o projeto inteiro:
 
@@ -28,14 +28,15 @@ import os
 import tempfile
 from contextlib import asynccontextmanager
 from pathlib import PureWindowsPath
-from typing import Any, Iterator, Optional
+from typing import Any, Iterator, Literal, Optional
 
 from fastapi import FastAPI, File, Header, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel
 
-from . import aprovacao, config, fala, logdb, motores, registry, sessao, voz
+from . import aprovacao, conexoes, config, envios, fala, janela, logdb, motores, registry, sessao, voz
+from .cracha import Cracha
 from .loop import rodar
 from .motores import ErroDeMotor, local
 from .seguranca import CaminhoRecusado
@@ -50,7 +51,7 @@ async def _ciclo(_: FastAPI):
     yield
 
 
-app = FastAPI(title="IVE", version="0.2.0", lifespan=_ciclo)
+app = FastAPI(title="iVE", version="0.2.0", lifespan=_ciclo)
 
 # A UI roda noutra porta durante o desenvolvimento (Vite = 5173).
 # Só localhost: nada de "*" aqui, mesmo sendo uso próprio.
@@ -60,6 +61,8 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+# Por último, para ser a de fora: quem não tem crachá não chega nem no CORS.
+app.add_middleware(Cracha)
 
 
 class Pedido(BaseModel):
@@ -126,7 +129,7 @@ def saude() -> dict:
         # falar: lista vazia = nenhuma voz baixada, e a interface
         # esconde a opcao em vez de oferecer algo que vai falhar.
         "fala_vozes": fala.disponiveis(),
-        "fala_padrao": config.VOZ_PIPER,
+        "fala_padrao": fala.padrao(),
     }
 
 
@@ -204,6 +207,24 @@ def criar_sessao(p: NovaSessao) -> dict:
     return {"id": s.id}
 
 
+@app.get("/sessoes")
+def listar_sessoes() -> list[dict]:
+    """As conversas abertas e o estado de cada uma. O app olha antes de sair."""
+    return sessao.abertas()
+
+
+@app.get("/tela-cheia")
+def tela_cheia() -> dict:
+    """Alguém apresentando ou vendo um vídeo? A ilha sai da frente."""
+    return {"cheia": janela.tela_cheia()}
+
+
+@app.post("/foco/{vez}")
+def foco(vez: Literal["guardar", "devolver"]) -> dict:
+    """A ilha vai receber o teclado, ou acabou de usar: ver ive/janela.py."""
+    return {"feito": janela.guardar_foco() if vez == "guardar" else janela.devolver_foco()}
+
+
 @app.post("/sessoes/{sid}/mensagens", status_code=202)
 def mandar_mensagem(sid: str, m: Mensagem) -> Response:
     """Começa um turno e volta NA HORA. O resultado chega pelo /eventos."""
@@ -217,7 +238,7 @@ def mandar_mensagem(sid: str, m: Mensagem) -> Response:
     return Response(status_code=202)
 
 
-def _fluxo(s: sessao.Sessao, desde: int) -> Iterator[str]:
+def _fluxo(s: sessao.Sessao, desde: int, seguir: bool = False) -> Iterator[str]:
     """
     O SSE em si: texto puro, um evento por bloco, separados por linha vazia.
 
@@ -229,7 +250,7 @@ def _fluxo(s: sessao.Sessao, desde: int) -> Iterator[str]:
     """
     n = desde
     while True:
-        eventos, terminou = s.eventos_desde(n, espera=15.0)
+        eventos, terminou = s.eventos_desde(n, espera=15.0, seguir=seguir)
         if not eventos and not terminou:
             # 15 s calado: uma linha de comentário (começa com ':') só pra
             # proxy nenhum achar que a conexão morreu e derrubar.
@@ -243,7 +264,7 @@ def _fluxo(s: sessao.Sessao, desde: int) -> Iterator[str]:
 
 
 @app.get("/sessoes/{sid}/eventos")
-def eventos(sid: str, desde: int = 0,
+def eventos(sid: str, desde: int = 0, seguir: bool = False,
             last_event_id: Optional[str] = Header(default=None)) -> StreamingResponse:
     s = _sessao(sid)
     # O cabeçalho ganha do ?desde: é a memória do próprio navegador do que
@@ -254,7 +275,7 @@ def eventos(sid: str, desde: int = 0,
         except ValueError:
             raise HTTPException(400, "Last-Event-ID precisa ser um número.")
     return StreamingResponse(
-        _fluxo(s, desde),
+        _fluxo(s, desde, seguir),
         media_type="text/event-stream",
         # no-store: nada de cache guardar a conversa. X-Accel-Buffering:
         # avisa proxy (nginx) para não segurar as linhas e mandar em lote.
@@ -452,6 +473,36 @@ def ouvir(audio: UploadFile = File(...)) -> dict:
 @app.get("/historico")
 def historico(limite: int = 20) -> list[dict]:
     return logdb.historico(limite)
+
+
+@app.get("/conversas")
+def conversas() -> list[dict]:
+    """As conversas que já houve, para a barra da tela."""
+    logdb.inicializar()
+    return [{"sessao": c["sessao"], "titulo": sessao.sem_anexos(c["pedido"]),
+             "quando": c["iniciada_em"], "turnos": c["turnos"]} for c in logdb.conversas()]
+
+
+@app.get("/conversas/{sid}")
+def conversa(sid: str) -> dict:
+    """Uma conversa inteira, do registro: serve à de hoje e à de três meses atrás."""
+    logdb.inicializar()
+    turnos = logdb.conversa(sid)
+    if not turnos:
+        raise HTTPException(404, f"Conversa {sid} não está no registro.")
+    return {"sessao": sid,
+            "turnos": [t | {"pedido": sessao.sem_anexos(t["pedido"])} for t in turnos]}
+
+
+@app.get("/conexoes")
+def ver_conexoes() -> list[dict]:
+    """O que ela alcança neste computador. Só olha: ver ive/conexoes.py."""
+    return conexoes.verificar()
+
+
+@app.get("/rotinas")
+def rotinas() -> list[dict]:
+    return envios.cardapio()
 
 
 @app.get("/execucoes/{execucao_id}")
