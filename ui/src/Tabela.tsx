@@ -4,7 +4,7 @@
  */
 
 import { useEffect, useRef, useState } from "react";
-import { mudadas, situacao, type Tabela as Dados } from "./dados.ts";
+import { mudadas, situacao, type Coluna, type Linha, type Tabela as Dados } from "./dados.ts";
 
 const ACESA = 4000; // ms com a linha que mudou acesa
 
@@ -53,6 +53,15 @@ export function Tabela({ dados, filtro, aoFiltrar }: {
 
   const linhas = filtro ? dados.linhas.filter((l) => l.situacao === filtro) : dados.linhas;
   const comSituacao = dados.contagem.length > 0;
+  // A situação vem logo depois de quem é. No fim, ela ficava atrás da rolagem,
+  // e é a resposta da tabela.
+  const [quem, ...resto] = dados.colunas;
+  const titulo = (c: Coluna) => <th key={c.chave} className={c.numero ? "numero" : ""}>{c.titulo}</th>;
+  const celula = (l: Linha) => (c: Coluna) => (
+    <td key={c.chave} className={c.numero ? "numero" : ""} title={l.celulas[c.chave]}>
+      {l.celulas[c.chave] || <span className="falta">–</span>}
+    </td>
+  );
   return (
     <div className="aba-tabela">
       <header>
@@ -64,24 +73,22 @@ export function Tabela({ dados, filtro, aoFiltrar }: {
         <table>
           <thead>
             <tr>
-              {dados.colunas.map((c) => <th key={c.chave} className={c.numero ? "numero" : ""}>{c.titulo}</th>)}
+              {titulo(quem)}
               {comSituacao && <th>Situação</th>}
+              {resto.map(titulo)}
             </tr>
           </thead>
           <tbody>
             {linhas.map((l) => (
               <tr key={l.id} className={acesas.has(l.id) ? "acesa" : ""}>
-                {dados.colunas.map((c) => (
-                  <td key={c.chave} className={c.numero ? "numero" : ""} title={l.celulas[c.chave]}>
-                    {l.celulas[c.chave] || <span className="falta">–</span>}
-                  </td>
-                ))}
+                {celula(l)(quem)}
                 {comSituacao && (
                   <td className="situacao-da-linha">
                     <Sinal de={l.situacao ?? ""} />
                     {l.motivo && <small>{l.motivo}</small>}
                   </td>
                 )}
+                {resto.map(celula(l))}
               </tr>
             ))}
           </tbody>

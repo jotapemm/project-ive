@@ -25,7 +25,15 @@ import { Servidor } from "./servidor.mjs";
 const AQUI = import.meta.dirname;
 const RAIZ = dirname(AQUI);
 const DIST = join(RAIZ, "ui", "dist");
-const REGISTRO = join(RAIZ, "logs", "servidor.log");
+/*
+ * A demonstração é outro programa, com outra memória. O Python troca as pastas
+ * (ive/demonstracao.py); aqui troca o que a casca guarda: nome, conversa atual e
+ * ajustes. Por ser outra pasta, ela abre mesmo com a iVE de verdade aberta — sem
+ * isso, o clique no atalho mostraria a de verdade, na frente do visitante.
+ */
+const DEMONSTRACAO = process.argv.includes("--demonstracao");
+const NOME = DEMONSTRACAO ? "iVE (demonstração)" : "iVE";
+const REGISTRO = join(RAIZ, DEMONSTRACAO ? "demonstracao" : "", "logs", "servidor.log");
 const ICONE = join(AQUI, "icones", "rosto.ico");
 const ABERTURA = `${ORIGEM}/_app/abertura`;
 
@@ -158,11 +166,13 @@ function abrirJanela() {
     height: 800,
     minWidth: 960,
     minHeight: 640,
-    title: "iVE",
+    title: NOME,
     icon: ICONE,
     backgroundColor: "#050509",
     webPreferences: WEB,
   });
+  // O título da página é sempre "iVE", e não pode cobrir o da demonstração.
+  janela.on("page-title-updated", (e) => e.preventDefault());
   janela.loadURL(ABERTURA);
 
   // Com a janela na frente, a ilha se encolhe: seriam duas telas dizendo o mesmo.
@@ -233,7 +243,7 @@ function soMicrofone() {
 
 function abrirBandeja() {
   bandeja = new Tray(ICONE);
-  bandeja.setToolTip("iVE");
+  bandeja.setToolTip(NOME);
   bandeja.on("click", mostrar);
   bandeja.on("balloon-click", mostrar);
   arrumarBandeja();
@@ -400,7 +410,8 @@ async function sair() {
 protocol.registerSchemesAsPrivileged([
   { scheme: ESQUEMA, privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } },
 ]);
-app.setAppUserModelId("br.ipex.ive");
+app.setAppUserModelId(DEMONSTRACAO ? "br.ipex.ive.demonstracao" : "br.ipex.ive");
+if (DEMONSTRACAO) app.setPath("userData", join(app.getPath("appData"), "ive-demonstracao"));
 // A janela e a ilha são o mesmo site: num processo só, a ilha quase não pesa.
 app.commandLine.appendSwitch("process-per-site");
 nativeTheme.themeSource = "dark";
@@ -408,7 +419,13 @@ Menu.setApplicationMenu(null);
 
 async function comecar() {
   await mkdir(dirname(REGISTRO), { recursive: true });
-  servidor = new Servidor({ raiz: RAIZ, registro: REGISTRO });
+  servidor = new Servidor({
+    raiz: RAIZ,
+    registro: REGISTRO,
+    // Dito nos dois sentidos: a de verdade não vira demonstração por uma
+    // variável esquecida no Windows.
+    ambiente: { ...process.env, IVE_DEMONSTRACAO: DEMONSTRACAO ? "1" : "0" },
+  });
   servidor.on("estado", ({ fase }) => {
     if (fase === "pronto") return ilha.abrir();
     ilha.esperar();

@@ -101,18 +101,41 @@ MAX_ANEXO_MB = int(os.getenv("IVE_MAX_ANEXO_MB", "25"))
 CONVERSA_CERTEZA = float(os.getenv("IVE_CONVERSA_CERTEZA", "0.6"))
 
 # --- Diretórios --------------------------------------------------------
+# Demonstração (ive/demonstracao.py): 1 = um escritório inventado, no lugar do
+# de verdade. Quem liga é o atalho da demonstração, e não o .env.
+DEMONSTRACAO = os.getenv("IVE_DEMONSTRACAO") == "1"
+
+
+def pastas(demonstracao: bool, ambiente=os.environ) -> dict[str, Path]:
+    """
+    Onde mora tudo o que é da empresa.
+
+    Na demonstração o que o .env diz é ignorado: uma pasta de verdade que
+    escapasse poria cliente real na tela, na frente de outra pessoa.
+    """
+    casa, ambiente = (RAIZ / "demonstracao", {}) if demonstracao else (RAIZ, ambiente)
+    envios = casa / "envios.json" if demonstracao else casa / "empresa" / "envios.json"
+    return {
+        "DADOS": Path(ambiente.get("IVE_DADOS", casa / "dados")).resolve(),
+        "LOGS": Path(ambiente.get("IVE_LOGS", casa / "logs")).resolve(),
+        "MEMORIA": Path(ambiente.get("IVE_MEMORIA", casa / "memoria")).resolve(),
+        "ENVIOS": Path(ambiente.get("IVE_ENVIOS", envios)).resolve(),
+    }
+
+
+_PASTAS = pastas(DEMONSTRACAO)
 # JAULA: o agente só enxerga arquivos dentro de DADOS. Ver ive/seguranca.py.
-DADOS = Path(os.getenv("IVE_DADOS", RAIZ / "dados")).resolve()
-LOGS = Path(os.getenv("IVE_LOGS", RAIZ / "logs")).resolve()
+DADOS = _PASTAS["DADOS"]
+LOGS = _PASTAS["LOGS"]
 BANCO = LOGS / "ive.sqlite3"
 # O que a IVE aprendeu (ive/receitas.py). Fora de DADOS: não é arquivo de
 # cliente, e o modelo não pode abrir nem escrever aqui por ferramenta nenhuma.
-MEMORIA = Path(os.getenv("IVE_MEMORIA", RAIZ / "memoria")).resolve()
+MEMORIA = _PASTAS["MEMORIA"]
 
 # As rotinas de envio de cada empresa (ive/envios.py): planilha, pasta dos
 # boletos e colunas. Escrita por uma pessoa, nunca pelo modelo — ele só
 # escolhe a rotina pelo nome. Fica fora do git: tem caminhos do servidor.
-ENVIOS = Path(os.getenv("IVE_ENVIOS", RAIZ / "empresa" / "envios.json")).resolve()
+ENVIOS = _PASTAS["ENVIOS"]
 
 # --- O aplicativo de Windows -------------------------------------------
 # O código que o app sorteia a cada abertura e mostra em todo pedido. Vazio

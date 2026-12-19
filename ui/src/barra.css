@@ -54,7 +54,14 @@
 }
 
 .recolhida header { padding-left: 0; }
-.recolhida header .marca { display: none; }
+.recolhida header .marca, .recolhida header .demonstracao { display: none; }
+
+/* Sempre à vista: ninguém pode confundir o escritório fictício com o de verdade. */
+.demonstracao {
+  margin: 0 auto 0 12px;
+  color: var(--roxo-texto);
+  font: 500 12px/1 var(--numero);
+}
 
 .linha {
   position: relative;

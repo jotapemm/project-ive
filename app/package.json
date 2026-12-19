@@ -8,7 +8,9 @@
   "scripts": {
     "postinstall": "install-electron",
     "start": "electron .",
+    "demonstracao": "electron . --demonstracao",
     "atalho": "powershell -NoProfile -ExecutionPolicy Bypass -File atalho.ps1",
+    "atalho-demonstracao": "powershell -NoProfile -ExecutionPolicy Bypass -File atalho.ps1 -Demonstracao",
     "test": "node --test \"testes/*.test.mjs\""
   },
   "devDependencies": {

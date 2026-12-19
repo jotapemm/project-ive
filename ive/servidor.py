@@ -27,6 +27,7 @@ import logging
 import os
 import tempfile
 from contextlib import asynccontextmanager
+from datetime import date
 from pathlib import PureWindowsPath
 from typing import Any, Iterator, Literal, Optional
 
@@ -35,7 +36,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel
 
-from . import aprovacao, conexoes, config, envios, fala, janela, logdb, motores, registry, sessao, voz
+from . import (aprovacao, conexoes, config, demonstracao, envios, fala, janela, logdb,
+               motores, registry, sessao, voz)
 from .cracha import Cracha
 from .loop import rodar
 from .motores import ErroDeMotor, local
@@ -48,6 +50,9 @@ _log = logging.getLogger(__name__)
 @asynccontextmanager
 async def _ciclo(_: FastAPI):
     logdb.inicializar()
+    if config.DEMONSTRACAO:
+        # A cada abertura, e não uma vez só: a rotina é sempre a do mês de hoje.
+        demonstracao.montar(config.ENVIOS.parent, date.today())
     yield
 
 
@@ -118,6 +123,7 @@ def saude() -> dict:
         "modelo_local": config.MODELO_LOCAL,
         "tem_chave": bool(config.API_KEY),
         "pasta_dados": str(config.DADOS),
+        "demonstracao": config.DEMONSTRACAO,
         "ferramentas": registry.listar(),
         "max_iteracoes": config.MAX_ITERACOES,
         # 'voz_carregada' falso só quer dizer que o modelo ainda não subiu
