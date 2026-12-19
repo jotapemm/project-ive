@@ -22,7 +22,6 @@ import os
 os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
 
 import socket
-import sys
 import threading
 
 import uvicorn
@@ -32,11 +31,26 @@ import uvicorn
 ESPERA_SAIDA = 3
 
 
-def _sair_com_o_pai(servidor: uvicorn.Server) -> None:
+def _cano_do_pai() -> int:
+    """
+    Uma cópia do stdin, só para a vigia. O stdin do processo vira o vazio.
+
+    Ler dele direto trava a iVE: no Windows, carregar uma DLL que traz o próprio
+    C (o scipy do porteiro, por exemplo) pergunta o tipo do stdin, e a pergunta
+    espera a leitura que está parada ali. Que só termina quando o app fecha.
+    """
+    cano = os.dup(0)
+    vazio = os.open(os.devnull, os.O_RDONLY)
+    os.dup2(vazio, 0)
+    os.close(vazio)
+    return cano
+
+
+def _sair_com_o_pai(servidor: uvicorn.Server, cano: int) -> None:
     try:
-        while sys.stdin.buffer.read(1024):
+        while os.read(cano, 1024):
             pass
-    except (OSError, ValueError):
+    except OSError:
         pass
     servidor.should_exit = True
     # Se algo segurar a saída (um modelo pensando), não espera para sempre.
@@ -51,7 +65,7 @@ def main() -> None:
 
     servidor = uvicorn.Server(uvicorn.Config(
         app, access_log=False, timeout_graceful_shutdown=ESPERA_SAIDA))
-    threading.Thread(target=_sair_com_o_pai, args=(servidor,), daemon=True).start()
+    threading.Thread(target=_sair_com_o_pai, args=(servidor, _cano_do_pai()), daemon=True).start()
 
     print(f"IVE_PORTA={tomada.getsockname()[1]}", flush=True)
     servidor.run(sockets=[tomada])
