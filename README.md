@@ -1,10 +1,11 @@
-# IVE
+# iVE
 
-Assistente de tarefas digitais para escritório contábil. Um agente com ferramentas:
-o modelo **planeja**, o Python **executa**.
+A assistente da iPEX para trabalho de escritório. Um agente com ferramentas: o modelo
+**planeja**, o Python **executa**.
 
-Estado atual: **loop + API + interface**, cardápio somente leitura, e o cérebro
-trocável entre nuvem e modelo local.
+Estado atual: **aplicativo de Windows**, com a ilha, o painel e a voz; plano aprovado
+antes de escrever; memória do que já deu certo; e o cérebro trocável entre nuvem e
+modelo local. O que vem agora está no [roadmap](#roadmap).
 
 ```
 Interface (React/TS) ──HTTP──▶ Servidor (FastAPI) ──▶ ive/ ──▶ motor
@@ -727,37 +728,49 @@ ainda mais.
 
 ## Roadmap
 
-- [x] **Semana 1** — loop + primeira ferramenta de leitura
-- [x] **Semana 2** — mais leitura: PDF, listagem, inspeção de coluna
-- [x] **API + interface** — FastAPI, React/TS, duas famílias de rota
-- [x] **Motor trocável** — nuvem ou modelo local, sem mudar mais nada
-- [ ] **Semana 3** — primeira ferramenta de **escrita**, com portão de aprovação.
-      `enviar_email` **não envia**: grava numa fila. A tela mostra os N destinatários
-      (nome / e-mail / PDF anexo / valor), o humano confere e clica. Só então dispara.
-- [x] **Voz** — falar (síntese do Windows) e ouvir (Whisper local,
-      push-to-talk). Camada de fora: o `loop.py` não mudou uma linha.
-- [x] **Memória** — busca em conversas antigas, e receitas do que já deu certo,
-      montadas sem modelo. Suporte e LGPD: `python -m ive.memoria --help`.
-- [x] **Piper** — voz neural local, 6x mais rápida que tempo real na CPU.
-- [ ] **Voz própria** — clonagem (XTTS-v2 / F5-TTS) para uma voz que seja
-      só do IVE. Roda, mas é lento demais sem GPU; fica para quando houver.
-- [ ] Depois — React Native apontando pro mesmo servidor
+*Revisto em 19/12/2026.* O objetivo é **um escritório de verdade usando a iVE**. A ordem
+sai daí.
 
-### Antes da Semana 3, decidir
+**Agora: poder mostrar**
 
-Envio de boleto é dinheiro. Dois riscos concretos:
+- [ ] **Conversar sem agir**: ela entende sozinha quando é só conversa, sem botão
+- [ ] **Escritório fictício**, para demonstrar sem dado de cliente
+- [ ] **A voz**: escolher uma que possa ser usada para vender. A padrão do VoiceStudio
+      (OmniVoice) é CC-BY-NC e não pode. Candidata: Supertonic 3, que roda na CPU só com o
+      `onnxruntime` que já está aqui. Falta ouvir o sotaque, conferir a licença (OpenRAIL-M)
+      e pesar que o projeto original foi arquivado em 09/2026
+- [ ] **Ensaiar a visita** e falar com os primeiros escritórios, em janeiro
 
-1. **Troca de destinatário.** Uma linha deslocada e o boleto do cliente A vai pro
-   e-mail do cliente B — com CNPJ e valor expostos. Isso é incidente de LGPD.
-   Por isso `extrair_cnpj_do_pdf` existe: o casamento PDF↔cliente é por **CNPJ
-   extraído do próprio PDF**, nunca por posição de linha ou nome de arquivo.
-   Se não bater, falha explícita — não manda.
-2. **Boleto por e-mail é vetor clássico de fraude no Brasil.** Padronizar remetente,
-   colocar os dados de conferência no corpo (valor, vencimento, beneficiário) e,
-   se der, um canal alternativo de verificação.
+**Com o primeiro interessado**
 
-E antes de tudo isso: **de onde vêm os PDFs dos boletos?** Pasta, e-mail ou API
-do banco — cada resposta gera um desenho diferente.
+- [ ] **Rascunhos no Outlook** testados no Outlook de verdade (precisa do clássico)
+- [ ] **O instalador**, etapa 6 do [app](docs/superpowers/specs/2026-12-18-app-windows-design.md):
+      Python junto, dados fora da pasta do programa, conferência do Ollama ao abrir
+
+**Depois**
+
+- [ ] **Honorários contábeis**, etapa 3 dos [envios](docs/superpowers/specs/2026-12-18-envios-financeiro-design.md)
+- [ ] **Pesquisa na web e áudio**, fase 3 da [adaptação](docs/superpowers/specs/2026-12-10-adaptacao-ive-design.md)
+- [ ] **Pacote por empresa**: o que é do ramo e o que é de um cliente só. Espera o segundo
+      escritório, porque com um caso não dá para saber onde passa a linha
+- [ ] **Envio direto** de e-mail, só depois de alguns meses de rascunho sem erro
+- [ ] Programa escrito na hora (fase 4), tela genérica (fase 5), celular
+
+**Feito**
+
+- [x] Loop, cardápio, jaula de caminhos, log, motor trocável
+- [x] **Fase 1**: conversa com plano, contrato, passo a passo, Parar, anexos, Excel ao vivo
+- [x] **Fase 2**: busca em conversas antigas, receitas, suporte e LGPD (`python -m ive.memoria --help`)
+- [x] **App de Windows**, etapas 1 a 5: casca, rosto, ilha, painel, conexões
+- [x] **Envios do financeiro**, etapa 1: a tabela conferida
+
+### O que decide se um e-mail pode sair
+
+1. **Troca de destinatário.** Boleto do cliente A no e-mail do B é CNPJ e valor expostos:
+   incidente de LGPD. Por isso o casamento é pelo **CNPJ de dentro do PDF**, nunca por
+   posição de linha, nome de arquivo ou pasta.
+2. **Boleto por e-mail é vetor clássico de fraude no Brasil.** Remetente sempre igual, e
+   valor e vencimento no corpo, para quem recebe poder conferir.
 
 ---
 
