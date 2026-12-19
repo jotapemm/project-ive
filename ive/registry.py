@@ -52,7 +52,8 @@ def ferramenta(nome: str, descricao: str, schema: dict,
                efeito: str = "leitura",
                alvo: Optional[Callable[[dict], Alvo]] = None,
                tabela: bool = False,
-               teto: int = 0):
+               teto: int = 0,
+               resumo: Optional[Callable[[dict], str]] = None):
     """
     Decorator que registra uma função como ferramenta disponível ao modelo.
 
@@ -69,6 +70,10 @@ def ferramenta(nome: str, descricao: str, schema: dict,
     tabela: o resultado são linhas para a pessoa conferir. Ele vai inteiro
     para a tela e para o registro, sem passar pelo texto do modelo. O modelo
     recebe o que couber em `teto` letras: ver para_o_modelo().
+
+    resumo: transforma a entrada no texto do cartão de aprovação. Sem ela, o
+    cartão mostra `nome(arg=valor, ...)`, que serve para uma música e não serve
+    para quarenta destinatários.
     """
     # As duas recusas acontecem ANTES de registrar: ferramenta mal
     # declarada não pode ficar meio-registrada no cardápio.
@@ -88,6 +93,7 @@ def ferramenta(nome: str, descricao: str, schema: dict,
             "alvo": alvo,
             "tabela": tabela,
             "teto": teto or TETO_DA_TABELA,
+            "resumo": resumo,
         }
         return func
 
@@ -134,6 +140,20 @@ def alvo_de(nome: str, entrada: dict) -> Optional[Alvo]:
     """Onde esta chamada vai mexer, ou None se a ferramenta não declara."""
     extrair = _meta(nome)["alvo"]
     return extrair(entrada) if extrair else None
+
+
+def resumo_de(nome: str, entrada: dict) -> Optional[str]:
+    """
+    O texto do cartão de aprovação, ou None para usar o padrão.
+
+    A entrada chega aqui ANTES de qualquer validação: veio do modelo, e pode
+    estar torta. Um resumo que quebra não pode derrubar a pergunta.
+    """
+    montar = _REGISTRO.get(nome, {}).get("resumo")
+    try:
+        return montar(entrada) if montar else None
+    except Exception:
+        return None
 
 
 def eh_tabela(nome: str) -> bool:
