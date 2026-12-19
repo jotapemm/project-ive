@@ -55,10 +55,10 @@ const soONome = (caminho: string) => caminho.split(/[\\/]/).pop() ?? caminho;
 
 const DE_ENVIOS: Coluna[] = [
   { chave: "cliente", titulo: "Cliente" },
-  { chave: "emails", titulo: "E-mail" },
-  { chave: "boleto", titulo: "Boleto" },
   { chave: "valor", titulo: "Valor", numero: true },
   { chave: "vencimento", titulo: "Vence", numero: true },
+  { chave: "emails", titulo: "E-mail" },
+  { chave: "boleto", titulo: "Boleto" },
 ];
 
 function contar(linhas: Linha[]): Tabela["contagem"] {
