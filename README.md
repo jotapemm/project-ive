@@ -655,7 +655,7 @@ sai daí.
 
 **Agora: poder mostrar**
 
-- [ ] **"Só conversa"** na versão principal, na janela e na ilha
+- [ ] **Conversar sem agir**: ela entende sozinha quando é só conversa, sem botão
 - [ ] **Escritório fictício**, para demonstrar sem dado de cliente
 - [ ] **A voz**: escolher uma que possa ser usada para vender. A padrão do VoiceStudio
       (OmniVoice) é CC-BY-NC e não pode. Candidata: Supertonic 3, que roda na CPU só com o
