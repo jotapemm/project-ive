@@ -31,8 +31,6 @@ const SUBIR = "M12 19V5M6 11l6-6 6 6";
 /** Quantos arquivos cabem na lista de sugestões. */
 const NA_LISTA = 8;
 
-const AJUDA_CONVERSA = "Responde, explica e interpreta conversas, sem mexer em nada";
-
 const n = (q: number, um: string, varios: string) => `${q} ${q === 1 ? um : varios}`;
 
 export function Caixa({
@@ -46,8 +44,6 @@ export function Caixa({
   aoAbrirModelos,
   aoTrocarModelo,
   aoTrocarModo,
-  soConversa,
-  aoTrocarConversa,
   aoEnviar,
   aoComando,
   aoAnexar,
@@ -67,9 +63,6 @@ export function Caixa({
   aoAbrirModelos: () => void;
   aoTrocarModelo: (m: api.Modelo) => void;
   aoTrocarModo: (m: api.Modo) => void;
-  /** Ligado: a iVE responde e interpreta, sem ferramenta nenhuma. */
-  soConversa: boolean;
-  aoTrocarConversa: (ligado: boolean) => void;
   aoEnviar: (t: string) => void;
   aoComando: (c: Comando, argumento: string) => void;
   /** Devolve quantos chegaram ao servidor. */
@@ -327,10 +320,10 @@ export function Caixa({
           <button
             className="modo"
             onClick={() => setMenu(menu === "mais" ? null : "mais")}
-            aria-label={`Modo: ${soConversa ? "Só conversa" : MODOS[modo].nome}. Trocar`}
-            title={soConversa ? AJUDA_CONVERSA : MODOS[modo].ajuda}
+            aria-label={`Modo: ${MODOS[modo].nome}. Trocar`}
+            title={MODOS[modo].ajuda}
           >
-            {soConversa ? "Só conversa" : MODOS[modo].nome}
+            {MODOS[modo].nome}
           </button>
 
           {menu === "mais" && (
@@ -367,16 +360,6 @@ export function Caixa({
                     </span>
                   </button>
                 ))}
-              </div>
-              <div role="group" aria-label="Conversa" className="grupo">
-                <button role="menuitemcheckbox" aria-checked={soConversa}
-                  onClick={escolher(botaoMais, () => aoTrocarConversa(!soConversa))}>
-                  <Traco d={CERTO} className="certo" />
-                  <span>
-                    Só conversa
-                    <small>{AJUDA_CONVERSA}</small>
-                  </span>
-                </button>
               </div>
             </Menu>
           )}

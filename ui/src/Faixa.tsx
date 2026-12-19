@@ -30,7 +30,6 @@ import { useGravacao } from "./microfone";
 import { modeloDaVez } from "./modelo";
 import * as modos from "./modo";
 import * as pessoa from "./pessoa";
-import * as soConversa from "./soConversa";
 import { estadoPorExtenso, useCronometro } from "./Presenca";
 import { Rosto } from "./Rosto";
 import { useSessao } from "./sessao";
@@ -57,7 +56,6 @@ export function Faixa({ casca }: { casca: Casca }) {
   const [ajustes, setAjustes] = useState<Ajustes | null>(null);
   const [escolhido] = useGuardado(escolha.CHAVE, escolha.carregar, escolha.guardar);
   const [modo] = useGuardado(modos.CHAVE, modos.carregar, modos.guardar);
-  const [conversando] = useGuardado(soConversa.CHAVE, soConversa.carregar, soConversa.guardar);
   const [nome] = useGuardado(pessoa.CHAVE, pessoa.carregar, pessoa.guardar);
   const [vozPref] = useGuardado(voz.CHAVE, voz.carregar, voz.guardar);
   const { falando, falar, calar } = useFala(vozPref);
@@ -74,7 +72,6 @@ export function Faixa({ casca }: { casca: Casca }) {
 
   const s = useSessao({
     modelo,
-    soConversa: conversando,
     aoPerguntar: (p) => porVoz.current && falar(falaDaPergunta(p.categoria, p.plano?.entendimento)),
     aoConcluir: (texto) => (porVoz.current || vozPref.auto) && falar(texto),
   });

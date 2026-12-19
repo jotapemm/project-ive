@@ -11,7 +11,6 @@ import * as avancado from "./avancado";
 import * as escolha from "./escolha";
 import * as modos from "./modo";
 import * as pessoa from "./pessoa";
-import * as soConversa from "./soConversa";
 import * as voz from "./voz";
 import { Antiga } from "./Antiga";
 import { Barra } from "./Barra";
@@ -79,7 +78,6 @@ export default function App() {
   const [escolhido, setEscolhido] = useGuardado(escolha.CHAVE, escolha.carregar, escolha.guardar);
   const modelo = modeloDaVez(saude, escolhido);
   const [modo, setModo] = useGuardado(modos.CHAVE, modos.carregar, modos.guardar);
-  const [conversando, setConversando] = useGuardado(soConversa.CHAVE, soConversa.carregar, soConversa.guardar);
   const [nome, setNome] = useGuardado(pessoa.CHAVE, pessoa.carregar, pessoa.guardar);
   const [vozPref, setVozPref] = useGuardado(voz.CHAVE, voz.carregar, voz.guardar);
   const { falando, falar, calar } = useFala(vozPref);
@@ -88,7 +86,6 @@ export default function App() {
 
   const s = useSessao({
     modelo,
-    soConversa: conversando,
     // Na voz a pessoa pode nem estar olhando: ela avisa que parou.
     aoPerguntar: (p) => modoVoz && falar(falaDaPergunta(p.categoria, p.plano?.entendimento)),
     aoConcluir: (texto) => (vozPref.auto || modoVoz) && falar(texto),
@@ -356,8 +353,6 @@ export default function App() {
                     aoAbrirModelos={() => buscarSaude().catch(() => {})}
                     aoTrocarModelo={trocarModelo}
                     aoTrocarModo={trocarModo}
-                    soConversa={conversando}
-                    aoTrocarConversa={setConversando}
                     aoEnviar={enviar}
                     aoComando={comando}
                     aoAnexar={s.anexar}

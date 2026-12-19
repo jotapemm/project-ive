@@ -148,8 +148,8 @@ class Tarefa:
     def turno(self, texto: str, conversa: bool = False) -> dict:
         """
         Uma fala da pessoa. conversa=True: o modelo responde sem ferramenta
-        nenhuma (ver ive/conversa.py). Quem decide é quem chama — a sessão
-        e o rodar() perguntam ao porteiro e ao botão.
+        nenhuma (ver ive/conversa.py). Quem decide é quem chama: a sessão e o
+        rodar() perguntam ao porteiro.
         """
         cerebro = self._cerebro
         logdb.inicializar()
@@ -455,11 +455,9 @@ def rodar(pedido: str, usuario: str = "local",
           motor: Optional[str] = None,
           portao: Optional[aprovacao.Portao] = None,
           decidir_plano: Optional[aprovacao.PortaoDePlano] = None,
-          modelo: Optional[str] = None, conversa: bool = False) -> dict:
+          modelo: Optional[str] = None) -> dict:
     """
     Uma tarefa de um turno só, do começo ao fim. Ver `Tarefa`.
-
-    conversa=True força o modo conversa; False deixa o porteiro decidir.
 
     O padrão do portão e do decisor de plano é negar. Quem chama sem
     passar um está dizendo "esta execução é só leitura" — e é assim que
@@ -467,4 +465,4 @@ def rodar(pedido: str, usuario: str = "local",
     """
     return Tarefa(usuario=usuario, motor=motor, modelo=modelo, portao=portao,
                   decidir_plano=decidir_plano, ao_vivo=ao_vivo).turno(
-        pedido, conversa=modo_conversa.decidir(pedido, conversa))
+        pedido, conversa=modo_conversa.decidir(pedido))

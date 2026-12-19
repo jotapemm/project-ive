@@ -49,10 +49,8 @@ function combinar(id: string | null) {
   else localStorage.removeItem(CHAVE);
 }
 
-export function useSessao({ modelo, soConversa, aoPerguntar, aoConcluir }: {
+export function useSessao({ modelo, aoPerguntar, aoConcluir }: {
   modelo: api.Modelo | null;
-  /** Ligado: este pedido vai sem ferramenta nenhuma. */
-  soConversa: boolean;
   /* Os dois só valem para o que foi pedido NESTA tela, e ao vivo: senão a
      ilha e a janela falariam a mesma resposta ao mesmo tempo. */
   aoPerguntar?: (p: api.Pergunta) => void;
@@ -290,7 +288,7 @@ export function useSessao({ modelo, soConversa, aoPerguntar, aoConcluir }: {
     try {
       await naSessao((id) => {
         minha.current = true; // uma sessão nova no meio do caminho zera isto
-        return api.mandarMensagem(id, texto, soConversa);
+        return api.mandarMensagem(id, texto);
       });
     } catch (e) {
       if (e instanceof Desistiu) return;
