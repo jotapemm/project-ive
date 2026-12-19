@@ -21,6 +21,7 @@ from functools import lru_cache
 from pathlib import Path
 
 _MODELO = Path(__file__).resolve().parent / "modelo.joblib"
+_EXEMPLOS = _MODELO.with_name("exemplos.csv")
 
 
 class PorteiroNaoTreinado(Exception):
@@ -42,6 +43,14 @@ def _modelo():
     if not _MODELO.is_file():
         raise PorteiroNaoTreinado(
             "O porteiro ainda não foi treinado. Rode, na pasta do projeto:\n"
+            "  python -m ive.porteiro.treinar"
+        )
+    # O modelo não vai pro git, e os exemplos vão: um `git pull` traz intenção
+    # nova e deixa aqui um porteiro que não a conhece. Ele erraria com
+    # convicção — melhor ficar quieto, e o pedido segue como tarefa.
+    if _EXEMPLOS.stat().st_mtime > _MODELO.stat().st_mtime:
+        raise PorteiroNaoTreinado(
+            "Os exemplos do porteiro mudaram depois do treino. Rode de novo:\n"
             "  python -m ive.porteiro.treinar"
         )
     return joblib.load(_MODELO)
