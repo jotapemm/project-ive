@@ -91,13 +91,12 @@ EXCEL_RITMO = float(os.getenv("IVE_EXCEL_RITMO", "0.6"))
 # encher o disco por engano.
 MAX_ANEXO_MB = int(os.getenv("IVE_MAX_ANEXO_MB", "25"))
 
-# --- Demonstração (ive/demonstracao.py) --------------------------------
-# 1 = um escritório inventado, em demonstracao/, no lugar do de verdade.
-# Quem liga é o atalho da demonstração, e não o .env.
+# --- Diretórios --------------------------------------------------------
+# Demonstração (ive/demonstracao.py): 1 = um escritório inventado, no lugar do
+# de verdade. Quem liga é o atalho da demonstração, e não o .env.
 DEMONSTRACAO = os.getenv("IVE_DEMONSTRACAO") == "1"
 
 
-# --- Diretórios --------------------------------------------------------
 def pastas(demonstracao: bool, ambiente=os.environ) -> dict[str, Path]:
     """
     Onde mora tudo o que é da empresa.
