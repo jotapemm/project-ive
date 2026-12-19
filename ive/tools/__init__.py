@@ -11,4 +11,5 @@ from . import excel  # noqa: F401
 from . import envios  # noqa: F401
 from . import historico  # noqa: F401
 from . import planilha  # noqa: F401
+from . import rascunhos  # noqa: F401
 from . import spotify  # noqa: F401

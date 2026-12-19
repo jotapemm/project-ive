@@ -32,3 +32,7 @@ scikit-learn>=1.5.0
 # Excel ao vivo (ive/tools/excel.py): conversa com o Excel ABERTO pela
 # porta oficial dele (COM). So Windows, e precisa do Excel instalado.
 xlwings>=0.37
+
+# Rascunhos (ive/tools/rascunhos.py): o Outlook do PC, pela mesma porta (COM).
+# O xlwings ja puxa o pywin32; a linha e para nao depender disso.
+pywin32>=306; sys_platform == "win32"
