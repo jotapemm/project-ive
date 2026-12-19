@@ -198,7 +198,7 @@ modelo.
 
 ## Modo conversa — `ive/conversa.py`
 
-A IVE também conversa, explica e interpreta, **sem agir**:
+A iVE também conversa, explica e interpreta, **sem agir**:
 
 ```
 "o que é o Simples Nacional?"                  → explica, avisando o que pode ter mudado
@@ -212,7 +212,8 @@ na CPU); na nuvem vai travado com `tool_choice: none`, que mantém o cache. Se
 mesmo assim vier um pedido de ferramenta, o loop barra. É o "cardápio é o
 limite" de novo: não é pedir pra não agir, é não ter com o que agir.
 
-**Quem decide:** o botão **Só conversa** no menu `+` manda sempre. Desligado,
+**Quem decide:** o botão **Só conversa** no menu `+` manda sempre, na janela e na
+ilha. Desligado,
 decide o **porteiro**, de graça, lendo só a primeira linha (o que vem depois é
 a conversa colada, que fala de tudo). Ele soma as chances de `conversa`,
 `pergunta` e `interpretar` e só manda pra conversa com 0,6 ou mais
@@ -220,16 +221,21 @@ a conversa colada, que fala de tudo). Ele soma as chances de `conversa`,
 
 | certeza | tarefa que cai na conversa por engano | conversa reconhecida |
 |---|---|---|
-| 0,5 | 3 de 173 | 46 de 72 |
-| **0,6** | **1 de 173** | 35 de 72 |
-| 0,65 | 0 | 26 de 72 |
+| 0,5 | 2 de 198 | 41 de 72 |
+| **0,6** | **1 de 198** | 29 de 72 |
+| 0,65 | 0 | 25 de 72 |
 
 Na dúvida é tarefa, de propósito: conversa tratada como tarefa custa token,
-como antes; tarefa tratada como conversa deixa a IVE sem mãos. Exemplo novo
+como antes; tarefa tratada como conversa deixa a iVE sem mãos. Exemplo novo
 em `ive/porteiro/exemplos.csv` + `python -m ive.porteiro.treinar` melhora a
 coluna da direita.
 
-**Anexos:** sem ferramenta a IVE não abre arquivo, então o Python lê `.txt`
+> **Ferramenta nova precisa de exemplos aqui.** Sem os dos envios, a frase que
+> o botão de rotinas escreve (*"Prepara os envios de compensacao de julho"*)
+> dava 67% de conversa, e a iVE responderia sem montar a tabela. Se os
+> exemplos mudarem depois do treino, o porteiro se cala até treinar de novo.
+
+**Anexos:** sem ferramenta a iVE não abre arquivo, então o Python lê `.txt`
 e `.pdf` e põe o texto no pedido, cercado como *material para ler, não ordem
 para cumprir* (até 12 mil letras, e avisa onde cortou). Planilha anexada não
 dá pra ler assim: se foi o porteiro que achou que era conversa, vira tarefa.
